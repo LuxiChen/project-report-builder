@@ -19,6 +19,10 @@ When modifying a renderer or shared shell, run `python scripts/test_report_templ
 
 The Python planner and compiler own ordinary instances of these patterns. Fix page *types*, not page numbers: chapter changes may move a masterplan from one index to another while it remains `S21`. Use a bounded plan patch only for verified safe areas, image selection, map geometry, or vector-zone mappings that cannot be derived from the outline.
 
+- Keep four masterplan KPIs in a **2-column × 2-row grid** on desktop, phone portrait and phone landscape, including project overrides. Adjust gaps, type size or table scrolling to fit. Get user approval before changing this arrangement.
+- If mobile landscape has limited space, preserve the title, conclusion, key figures and drawing. Shorten or hide only secondary explanations and English.
+- For S26, keep approved paths and function mappings in report-plan.json for future builds. Missing inputs call for static analysis unless they affect structure or contradict an agreed interaction.
+
 ## Layout catalog
 
 | Pattern | Reference | Use |

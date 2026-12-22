@@ -8,16 +8,17 @@
 
 ~~~powershell
 python scripts/outline_sync.py inspect --site $site --outline $md
-python scripts/outline_sync.py inspect --site $site --outline $md --asset "原始图件.png"
 ~~~
 
+- 一次 inspect 即可。默认只返回差异、风险和异常。初次建基线或需要逐页复核时加 `--full`。追踪某张图时在同一命令加 `--asset "原始图件.png"`，查看 uses 中的直接与登记引用。
+- 多轮预检可给 inspect 和 propose 指定同一 `--cache-dir`，使用网页和技能目录之外的项目临时目录。按文件标识、大小、修改及状态时间复用摘要。同名同时间替换或怀疑缓存时省略该参数。record 和 check 始终重新计算，缓存不得作为交付依据。
 - 检查实际页序、每页标识、标题与媒体、已保存文案、计划遗漏页面、编辑键和失效源路径。首次没有基线会提示复核。以实际网页及保存后的文案为准，手工核实每个“第 N 页”与页段，核实图注和段落。不能把初次记录成功当作内容一致的证明。P02、并列页号等简写只提示行号，人工辨别图号与页码。图片地址、代码和注释不参与页码替换。
 - 已记录基线时，inspect 列出新增、移除、调序和内容变化。rebuildRisks 只用于决定能否整站重建。网页和计划不一致、存在手改或旧构建缺少校验值时，保留正式站，只改必要页面和共享依赖。需要重建时在新目录预演，核实未丢失页面、内容、表格、交互和保存文案才可替换。
 - 改前保存待改文件、原计划、大纲和对应素材的可恢复副本。检查源文件是否在操作中被其他人修改。明确要求只改大纲时，所有网页、计划与交付文件保持只读。
 
 ## 页序及内容同步
 
-修改网页后，先用修改前已记录的大纲提出页码更新建议。仅当大纲自上次审核后未变、页面标识仍唯一，才按原序映射单页和连续区间。不对数字作全局加减。
+改动页序、数量或页面标识时，用修改前已记录的大纲提出页码更新建议。已有可信基线且仅改内容、页序与标识均不变时，可直接复制原大纲为临时稿，跳过 propose，仍须同步内容并核验。仅当大纲自上次审核后未变、页面标识仍唯一，才按原序映射单页和连续区间。不对数字作全局加减。
 
 ~~~powershell
 python scripts/outline_sync.py propose --site $site --outline $md --out $draft
@@ -32,10 +33,10 @@ python scripts/outline_sync.py record --site $site --outline $md --draft $candid
 python scripts/outline_sync.py check --site $site --outline $md --draft $verified
 ~~~
 
-4. 仅在权限和任务范围内，以校验通过的副本替换正式大纲。重读正式文件，运行以下检查。保留尾部的 report-sync-v1 注释，它保存页面 ID、标题、内容摘要和媒体引用，不参与正文排版。没有唯一 ID 的旧稿若禁止改网页，按页名及图源人工双向校对并说明限制，不虚构标识。
+4. 仅在权限和任务范围内，以校验通过的副本替换正式大纲。重读正式文件并校验。若同一网页自上次验证后未改动，可复用已通过的 validate_report 结果。保留尾部的 report-sync-v1 注释，它保存页面 ID、标题、内容摘要和媒体引用，不参与正文排版。没有唯一 ID 的旧稿若禁止改网页，按页名及图源人工双向校对并说明限制，不虚构标识。
 
 ~~~powershell
-python scripts/validate_outline.py $md --json
+python scripts/validate_outline.py $md
 python scripts/validate_report.py $site --json
 python scripts/outline_sync.py check --site $site --outline $md
 ~~~
@@ -54,4 +55,3 @@ python scripts/outline_sync.py check --site $site --outline $md
 
 - 同口径数字用同一个 name 逐页记录。evidence 为页面上可复查的原文，value 为按同单位整理的值。以源表核实后登记，原文改变要重查。脚本只比对已登记证据，另核已保存文案、图片里的数字和表格跨单元格的条件。区分规划条件、建议值、设计方案、估算假设、计容面积、出租面积。记录来源文件、工作表、区域或行名、关键公式、精度和时间。说明差异，疑点不得自动改写。
 - 发布时分别核查可编辑稿、外发稿、静态终稿与可继续制作的源文件。先 pack --dry-run，再解压验证相对路径。登记当前版本、正式大纲、数据版本、备份位置及交付范围。有发布权限且项目已有索引时更新对应条目。只做核查或大纲修改时不发布。
-

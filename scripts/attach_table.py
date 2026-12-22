@@ -32,6 +32,9 @@ def main() -> int:
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     extracted = json.loads(table_path.read_text(encoding="utf-8"))
     tables = extracted.get("tables") or []
+    if not isinstance(tables, list) or not tables or not all(isinstance(t, dict) for t in tables):
+        print("Expected a non-empty list of extracted tables", file=sys.stderr)
+        return 2
     if args.table_index < 0 or args.table_index >= len(tables):
         print("Table index outside extracted table count", file=sys.stderr)
         return 2

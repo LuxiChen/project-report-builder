@@ -125,18 +125,30 @@ def replace_files(target,stage,old,new):
     print('上版备份',saved)
 
 
-def install_zip(target,validate,update_only=False):
+def install_zip(target,validate,update_only=False,*,archive=None):
     if os.path.lexists(target) and (linked(target) or not target.is_dir() or (target/'.git').exists()):
         raise ValueError('不能用 ZIP 覆盖链接、普通文件或 Git 仓库。')
     old=read_state(target) if target.exists() else None
     if update_only and not old:
         raise ValueError('尚未安装，不能仅更新。')
-    data=download()
+    if archive is not None:
+        if old or update_only:
+            raise ValueError('已有安装请使用 update，从远端检查最新版。')
+        if not archive.is_file() or linked(archive) or archive.stat().st_size > MAX:
+            raise ValueError('初装 ZIP 不可用。')
+        with archive.open('rb') as stream:
+            data=stream.read(MAX+1)
+        if len(data)>MAX:
+            raise ValueError('初装 ZIP 过大。')
+    else:
+        data=download()
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.report-zip-',dir=target.parent) as tmp:
         stage=Path(tmp)/NAME
         rev=unpack(data,stage)
         files=fingerprint(stage)
+        if archive is not None and files!=fingerprint(Path(__file__).resolve().parents[1]):
+            raise ValueError('初装 ZIP 与当前启动器目录不一致。请使用同一次下载的原始文件。')
         if old and old['files']==files:
             if not update_only:
                 validate(target,target)
@@ -167,4 +179,3 @@ def automatic(target,perform):
         perform()
     except Exception as exc:
         print('自动检查未完成，保留原版本。',str(exc)[:200])
-

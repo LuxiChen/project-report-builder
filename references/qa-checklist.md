@@ -1,8 +1,8 @@
 # Delivery QA
 
-Complete every applicable check before reporting the generated report as finished.
+Check only applicable sections. For localized changes, focus on affected pages and shared dependencies. For PDF or standalone export alone use the delivery checks in the relevant export guide.
 
-Run `python scripts/validate_report.py <report-directory> --json` before browser review. Treat its output as the gate for missing files, invalid navigation, duplicate IDs, render-animation contracts, table shells, and inline-script syntax. Browser review should concentrate on used layout representatives, exception pages, and actual failures rather than rereading every unchanged page through the model.
+Reuse the successful validation from `report_pipeline.py build` or `full` for unchanged output. After manual edits, a failed check or a skipped Node check, run `python scripts/validate_report.py <report-directory> --json` before browser review. Treat its output as the gate for missing files, invalid navigation, duplicate IDs, render-animation contracts, table shells, and inline-script syntax. Browser review should concentrate on used layout representatives, exception pages, and actual failures rather than rereading every unchanged page through the model.
 
 ## Source and content
 
@@ -80,12 +80,12 @@ At each size confirm slide navigation, contents links, overlay viewer, full-scre
 
 ## Runtime and delivery
 
-- Run `node --experimental-vm-modules tools/check_inline_scripts.mjs` and fix any syntax failure.
+- Inline JavaScript syntax is checked by the validator. Fix any reported failure before delivery.
 - Open through a local static server and check the browser console.
 - Verify edit mode only appears in an authorized `?mode=edit` session and presentation preview can return to the editing workbench.
 - Confirm missing/invalid map credentials retain the static map and do not break slide navigation.
 - If requested, rebuild the standalone HTML and open it directly.
-- For [PDF export](editable-pdf.md), use 16:9 full bleed by default and A3 landscape only on request. Verify page count, dimensions and selectable Chinese text. Render and inspect representative cover, masterplan, analysis, table, rendering and closing pages. Check expanded traffic lines and final layers. For partial updates compare untouched pages with the previous PDF.
+- For [PDF export](editable-pdf.md) or [standalone / ZIP delivery](packaging.md), follow the corresponding verification steps.
 
 ## Skill hygiene
 

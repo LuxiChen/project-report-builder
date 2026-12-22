@@ -25,11 +25,14 @@ if os.environ.get('REPORT_SKILL_VALIDATION_HOME'):
     ENV=Path(os.environ['REPORT_SKILL_VALIDATION_HOME'])/'skill-envs'/NAME
 VENV_PY = ENV/('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
 os.environ.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
-IMPORTS = '''from PIL import Image
-import pymupdf, openpyxl, pdfplumber, playwright.sync_api, sys, re
+MODULES = {'Pillow': 'PIL.Image', 'PyMuPDF': 'pymupdf', 'openpyxl': 'openpyxl',
+           'pdfplumber': 'pdfplumber', 'playwright': 'playwright.sync_api'}
+IMPORTS = '''import importlib, sys, re
 from importlib.metadata import version
 if sys.version_info < (3,11): raise SystemExit(1)
-for spec in sys.argv[1:]:
+for item in sys.argv[1:]:
+    module,spec=item.split(':',1)
+    importlib.import_module(module)
     name, required=spec.split('>=')
     minimum=tuple(map(int,required.split('.')))
     current=tuple(map(int,re.match(r'[0-9.]+',version(name))[0].rstrip('.').split('.')))
@@ -58,8 +61,12 @@ def check_repo(path):
         raise ValueError('请先检查当前分支，自动操作仅支持 main。')
 
 
-def available(py):
-    specs=(ROOT/'requirements.txt').read_text('utf8').splitlines()
+def available(py, packages=None):
+    specs=[]
+    for line in (ROOT/'requirements.txt').read_text('utf8').splitlines():
+        name=line.split('>=')[0]
+        if packages is None or name in packages:
+            specs.append(MODULES[name]+':'+line)
     try:
         return Path(py).is_file() and sp.run([str(py),'-c',IMPORTS,*specs],
                 stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
@@ -67,9 +74,9 @@ def available(py):
         return False
 
 
-def interpreter(install=False):
+def interpreter(install=False, packages=None):
     for py in (VENV_PY, sys.executable):
-        if available(py):
+        if available(py, packages):
             return str(py)
     if not install:
         raise ValueError('请先运行安装程序，补齐 Python 依赖。')
@@ -87,7 +94,7 @@ def check(install=False):
     with tempfile.TemporaryDirectory(prefix='report-skill-') as d:
         run(py,'scripts/report_pipeline.py','full','--outline','assets/汇报大纲-example.md',
             '--workspace',Path(d)/'plan','--output',Path(d)/'site')
-        run('node','--experimental-vm-modules','tools/check_inline_scripts.mjs',cwd=Path(d)/'site')
+        # full includes structural validation and the inline JavaScript syntax check.
     print('测试通过。')
 
 
@@ -126,7 +133,8 @@ def install(target,update_only=False):
             run('git','merge','--no-overwrite-ignore','--ff-only',revision,cwd=target)
             status='已更新'
         else:
-            validate_copy(target,target)
+            if not update_only:
+                validate_copy(target,target)
             status='已是最新版本'
     else:
         if update_only:
@@ -166,7 +174,7 @@ def use_system_network():
         os.environ['HTTPS_PROXY']=proxy
 
 
-def deploy(target,method,only):
+def deploy(target,method,only,archive=None):
     if os.path.lexists(target) and (target/MARK).exists():
         if method=='git':
             raise ValueError('现有安装使用 ZIP，请沿用 ZIP 更新。')
@@ -180,7 +188,7 @@ def deploy(target,method,only):
     if method=='auto':
         method='git' if shutil.which('git') else 'zip'
     if method=='zip':
-        install_zip(target,validate_copy,only)
+        install_zip(target,validate_copy,only,archive=archive)
     elif not shutil.which('git'):
         raise ValueError('请选择 ZIP 安装，或先安装 Git。')
     else:
@@ -223,12 +231,15 @@ def sync(message):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--archive',type=Path,help='Reuse the fresh GitHub ZIP from this installation')
     p.add_argument('--method',choices=['auto','git','zip'],default='auto')
     p.add_argument('action',choices=['auto-update','install','update','detect','setup','check','audit','sync'])
     p.add_argument('--agent', choices=('auto',*AGENTS,*ALIASES), default='auto')
     p.add_argument('--dry-run',action='store_true',help='Resolve only, without writes or network access')
     p.add_argument('-m',default='更新建筑汇报 Skill')
     a=p.parse_args()
+    if a.archive and (a.action!='install' or a.method!='zip'):
+        p.error('--archive requires install --method zip')
     if a.action in ('detect','install','update','auto-update'):
         agent,target,reason=select(a.agent,ROOT,a.action not in ('detect','auto-update') and not a.dry_run)
         print(json.dumps(dict(agent=agent,target=str(target),detectedBy=reason,installed=(target/'SKILL.md').is_file()),ensure_ascii=False),flush=True)
@@ -240,12 +251,12 @@ def main():
         raise ValueError('维护仓库需要 Git。')
     if sys.version_info<(3,11):
         raise ValueError('请通过 install.cmd 或 sh install.sh 安装便携 Python。')
-    if a.action not in ('audit','auto-update'):
+    if a.action in ('setup','check','sync'):
         print('Node.js',ensure_node(),flush=True)
     if a.action=='sync' or (a.action in ('install','update','auto-update') and a.method!='zip' and not (target/MARK).exists()):
         use_system_network()
     if a.action=='auto-update':automatic(target,lambda:deploy(target,a.method,True))
-    elif a.action in ('install','update'):deploy(target,a.method,a.action=='update')
+    elif a.action in ('install','update'):deploy(target,a.method,a.action=='update',a.archive)
     elif a.action=='sync':sync(a.m)
     elif a.action=='audit':audit()
     else:check(a.action=='setup')
@@ -256,4 +267,3 @@ if __name__=='__main__':
         main()
     except (ValueError,OSError,sp.CalledProcessError,zipfile.BadZipFile) as e:
         sys.exit('操作中止。'+str(e))
-

@@ -8,6 +8,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from project_model import normalize_markdown_target as normalize_markdown_path
 
 
 IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
@@ -23,15 +24,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("outline", help="Path to 汇报大纲.md")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     return parser.parse_args()
-
-
-def normalize_markdown_path(raw: str) -> str:
-    value = raw.strip()
-    if value.startswith("<") and value.endswith(">"):
-        value = value[1:-1]
-    # Optional Markdown image title: path "title".
-    match = re.match(r"^(.*?)(?:\s+[\"'].*[\"'])?$", value)
-    return (match.group(1) if match else value).strip()
 
 
 def main() -> int:

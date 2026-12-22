@@ -116,6 +116,29 @@ def ensure_node():
     return dest/exe
 
 
+def requirements(task, args):
+    # Keep dependency-free tools usable offline even on a fresh machine.
+    if task in {'outline_sync', 'validate_outline', 'attach_table', 'apply_plan_patch',
+                'create_project_copy', 'scan_project', 'project_model', 'agent_install', 'zip_install'}:
+        return False, ()
+    if task == 'validate_report':
+        return '--skip-node' not in args, ()
+    if task == 'report_pipeline':
+        if args and args[0] == 'resolve':
+            return False, ()
+        node = bool(args and args[0] in ('build', 'full') and '--skip-node' not in args)
+        return node, ('Pillow', 'PyMuPDF')
+    if task in {'plan_pages', 'build_report', 'diagram_layers', 'diagram_motion'}:
+        return False, ('Pillow', 'PyMuPDF')
+    if task == 'package_report':
+        return False, ('Pillow',)
+    if task == 'export_editable_pdf':
+        return False, ('playwright', 'PyMuPDF')
+    if task == 'extract_tables':
+        return False, ('openpyxl', 'pdfplumber')
+    return True, None  # Full environment for tests and new entry points.
+
+
 def main(args):
     if not args:
         raise ValueError('Usage: run.cmd manage.py check | run.cmd scripts/report_pipeline.py ...')
@@ -124,9 +147,13 @@ def main(args):
         raise ValueError('Choose manage.py or a bundled scripts/*.py file.')
     if task==ROOT/'manage.py':
         return sp.call([sys.executable,'-B',str(task),*args[1:]])
-    from manage import interpreter
-    ensure_node()
-    py=interpreter(install=True)
+    node, packages = requirements(task.stem, args[1:])
+    if node:
+        ensure_node()
+    py = sys.executable
+    if packages is None or packages:
+        from manage import interpreter
+        py = interpreter(install=True, packages=packages)
     return sp.call([py,'-B',str(task),*args[1:]])
 
 
@@ -135,4 +162,3 @@ if __name__=='__main__':
         raise SystemExit(main(sys.argv[1:]))
     except (ValueError,OSError,sp.CalledProcessError) as error:
         raise SystemExit('Runtime setup failed: '+str(error))
-

@@ -26,7 +26,7 @@
 
 **不要求用户提前安装 Python、Node.js、Git 或登录 GitHub。** 不要用尚未安装的 Python 下载本仓库。请在客户端能持久使用的本地机器执行。需要联网、用户目录写权限、执行本地命令和下载程序的权限。遵守系统策略，遇到拦截时说明哪一步需要放行，不修改系统安全策略。
 
-优先用系统自带的下载和解压能力，将 [main.zip](https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main) 解压到新的临时目录，进入 project-report-builder-main。如果已有最新仓库副本，直接使用。下面命令中的 AGENT 必须替换为表格中的客户端参数。无需把脚本内容复制到聊天中，也无需下载项目资料。
+优先用系统自带的下载和解压能力，将 [main.zip](https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main) 解压到新的临时目录，进入 project-report-builder-main。如果已有最新仓库副本但没有同次下载的原始 ZIP，使用该副本启动，省略 --archive 及其路径。已有安装直接按第 3 节更新。下面命令中的 AGENT 必须替换为表格中的客户端参数。无需把脚本内容复制到聊天中，也无需下载项目资料。
 
 ### Windows 10/11（PowerShell）
 
@@ -37,7 +37,7 @@ $zip = Join-Path $folder 'skill.zip'
 Invoke-WebRequest -UseBasicParsing -Uri 'https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main' -OutFile $zip
 Expand-Archive -LiteralPath $zip -DestinationPath $folder
 Set-Location -LiteralPath (Join-Path $folder 'project-report-builder-main')
-.\install.cmd --agent AGENT --method zip
+.\install.cmd --agent AGENT --method zip --archive "$zip"
 ~~~
 
 ### macOS / Linux（终端）
@@ -48,10 +48,10 @@ cd "$folder" || exit 1
 curl -fsSL --proto '=https' --proto-redir '=https' https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main -o skill.zip &&
 unzip -q skill.zip &&
 cd project-report-builder-main &&
-sh install.sh --agent AGENT --method zip
+sh install.sh --agent AGENT --method zip --archive ../skill.zip
 ~~~
 
-已有受管 Git 安装时省略 `--method zip`，让程序按原安装方式更新。没有 Git 时自动选 ZIP。仅更新已有安装，请用下方 update 命令。使用不同客户端时明确传入对应参数。
+首次安装只复用本次从 GitHub 下载且与解压目录一致的原包。已有安装请在对应安装目录运行下方 update 命令，沿用 Git 或 ZIP 渠道，不传 --archive。
 
 ## 3. 后续使用
 
@@ -64,7 +64,7 @@ sh install.sh --agent AGENT --method zip
 | 当天首次使用前 | `.\run.cmd manage.py auto-update` | `sh run.sh manage.py auto-update` |
 | 执行技能脚本 | `.\run.cmd scripts/report_pipeline.py --help` | `sh run.sh scripts/report_pipeline.py --help` |
 
-每次安装或更新后核对实际位置、SKILL.md 和示例结果。新版会先在临时目录测试。遇到非受管目录、修改过的文件或分叉的 Git 仓库时保留原文件并说明原因。首次启用需重开会话的客户端请提示用户。能列出可用技能时再核对加载结果，不要把文件安装等同于客户端已加载。
+首次安装或升级后核对实际位置、SKILL.md 和内置自检结果。安装器已在临时目录执行测试，无需重复。更新检查发现版本未变时直接返回。遇到非受管目录、修改过的文件或分叉的 Git 仓库时保留原文件并说明原因。首次启用需重开会话的客户端请提示用户。能列出可用技能时再核对加载结果，不要把文件安装等同于客户端已加载。
 
 ## 4. 运行环境与排错
 

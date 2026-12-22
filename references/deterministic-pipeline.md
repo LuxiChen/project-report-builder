@@ -16,9 +16,10 @@ Do not send the generated `index.html`, unchanged CSS/JavaScript, or the whole i
 
 ## Prepare
 
-Run from the installed skill directory:
+For a new report use one UTF-8 `汇报大纲.md`. Resolve image and logo references from its directory. The starter is `assets/汇报大纲-template.md` and the filled sample is `assets/汇报大纲-example.md`. Preserve originals. Run from the installed skill directory using the OS launcher and absolute paths:
 
 ```powershell
+python scripts/validate_outline.py "../project/汇报大纲.md"
 python scripts/report_pipeline.py prepare `
   --outline "../project/汇报大纲.md" `
   --workspace "../project/report-build"
@@ -61,13 +62,7 @@ Resolve `decisionOwner: user` items only from user-supplied coordinates or autho
 }
 ```
 
-Apply it with:
-
-```powershell
-python scripts/apply_plan_patch.py report-plan.json plan-patch.json --output report-plan.approved.json
-```
-
-The patch tool rejects `project`, `metrics`, `table`, and `attachments`. Technical and financial values must come from the outline or deterministic extraction, never from a model patch.
+The patch tool rejects `project`, `metrics`, `table`, `tables`, and `attachments`. Technical and financial values must come from the outline or deterministic extraction, never from a model patch.
 
 ## Tables
 
@@ -75,11 +70,20 @@ Extract structured sources locally:
 
 ```powershell
 python scripts/extract_tables.py "指标.xlsx" --sheet "方案一" --output table.json
-python scripts/extract_tables.py "方案估算.pdf" --page 1 --output table.json
-python scripts/attach_table.py report-plan.json table.json --page-id page-0123456789 --output report-plan.tables.json
+python scripts/extract_tables.py "方案估算.pdf" --page 1 --output estimate.json
 ```
 
 CSV/TSV extraction is deterministic. XLSX preserves displayed values and merged ranges but still needs a source comparison. Text-based PDF extraction is assistance, not authority; compare every heading, value, unit, total, and note with the rendered source. Raster tables require OCR or visual transcription and verification. Never silently guess an unreadable value.
+
+## Resolve once
+
+Paths below are relative to the prepare workspace for illustration. Pass absolute project paths from the skill directory. Pass only verified extractions. After a successful prepare with no decisions or tables, build directly from `report-plan.json`. Otherwise create one new plan with all applicable decisions. Example using both a patch and a table (replace the page ID with the actual target):
+
+~~~powershell
+python scripts/report_pipeline.py resolve --plan report-plan.json --patch plan-patch.json --table page-0123456789 table.json 0 --output report-plan.approved.json
+~~~
+
+Omit unused options. Repeat `--table PAGE_ID JSON INDEX` for distinct pages. Use a zero-based index, or `all` for verified sections of one finance/native-table page. A masterplan keeps its table on the drawing page. The resolver chains `apply_plan_patch.py` and `attach_table.py` in order. With individual tools always pass the previous output into the next command. Stop on errors. Confirm the final plan resolves each exception and contains all intended tables, then build **that file**.
 
 ## Build and validate
 
@@ -89,7 +93,7 @@ python scripts/report_pipeline.py build `
   --output "../project/项目名称-建筑方案汇报网页"
 ```
 
-Use `--update` only when the destination is already a plan-managed build and regeneration is intended. The compiler copies used local assets into `images/project/`, regenerates contents and chapter targets, and binds `report_templates.py` to the current bundled runtime. Updates refresh CSS/JS from the skill rather than inheriting stale code from an old output. Keep plan-managed content decisions in the plan; use legacy Update Mode for hand-authored reports.
+Never modify `assets/reference-site` while producing a project. Use `--update` only when the destination is already a plan-managed build and regeneration is intended. The compiler copies used local assets into `images/project/`, regenerates contents and chapter targets, and binds `report_templates.py` to the current bundled runtime. Updates refresh CSS/JS from the skill rather than inheriting stale code from an old output. Keep plan-managed content decisions in the plan; use legacy Update Mode for hand-authored reports.
 
 The build runs structural validation. Browser review is then limited to:
 

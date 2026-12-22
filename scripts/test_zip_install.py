@@ -57,18 +57,36 @@ class Installation(unittest.TestCase):
     def test_without_git(self):
         with patch.object(manage.shutil,'which',return_value=None),patch.object(manage,'install_zip') as do:
             manage.deploy(self.dst,'auto',False)
-            do.assert_called_once_with(self.dst,manage.validate_copy,False)
+            do.assert_called_once_with(self.dst,manage.validate_copy,False,archive=None)
 
     def test_git_unreachable(self):
         with patch.object(manage.shutil,'which',return_value='git'),patch.object(manage,'run',side_effect=OSError),patch.object(manage,'install_zip') as do:
             manage.deploy(self.dst,'auto',False)
-            do.assert_called_once_with(self.dst,manage.validate_copy,False)
+            do.assert_called_once_with(self.dst,manage.validate_copy,False,archive=None)
 
     def test_preserve_zip_after_git_installed(self):
         self.install()
         with patch.object(manage.shutil,'which',return_value='git'),patch.object(manage,'install_zip') as do:
             manage.deploy(self.dst,'auto',True)
             do.assert_called_once()
+
+    def test_fresh_archive_reused_without_download(self):
+        local=self.home/'skill.zip'
+        local.write_bytes(archive())
+        source=self.home/'bootstrap'
+        z.unpack(local.read_bytes(),source)
+        checked=[]
+        with patch.object(z,'__file__',str(source/'scripts'/'zip_install.py')), patch.object(z,'download') as fetch:
+            z.install_zip(self.dst,lambda stage,target:checked.append(target),archive=local)
+            self.assertEqual(checked,[self.dst])
+            z.read_state(self.dst)
+            with self.assertRaises(ValueError):
+                z.install_zip(self.dst,self.validate,archive=local)
+            local.write_bytes(archive('unexpected'))
+            with self.assertRaises(ValueError):
+                z.install_zip(self.home/'other',self.validate,archive=local)
+            fetch.assert_not_called()
+        self.assertFalse((self.home/'other').exists())
 
     def test_update_and_backup(self):
         self.install()

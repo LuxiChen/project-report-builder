@@ -13,7 +13,7 @@ WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder、Co
 ## 不用 Git 怎么装
 
 1. [下载 ZIP](https://github.com/LuxiChen/project-report-builder/archive/refs/heads/main.zip)，解压到下载目录。无需 GitHub 账号。
-2. Windows 双击 **install.cmd**，macOS 或 Linux 在解压目录运行 `sh install.sh`。没有 Git 会自动选择 ZIP。安装器联网取得最新版，在临时目录完成测试。
+2. Windows 双击 **install.cmd**，macOS 或 Linux 在解压目录运行 `sh install.sh`。没有 Git 会自动选择 ZIP。安装器联网取得最新版，在临时目录完成测试。由 Agent 按 [INSTALL.md](INSTALL.md) 首装时可复用刚下载的原包，避免再次下载。
 3. 按提示选择目标客户端。新开会话后发送「使用 project-report-builder 的庭院工坊大纲生成一份示例汇报」。
 
 支持 Windows 10/11、macOS 和主流 glibc Linux 的 x64 / ARM64。启动器复用合适的 Python 和 Node.js，缺少时联网下载并校验后放到用户目录，不改系统 PATH。需要可访问 GitHub、nodejs.org 和 Python 包索引的网络及本机命令执行权限。
@@ -27,7 +27,7 @@ WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder、Co
 
 按 SKILL.md 工作时，Agent 在会话首次使用前调用 `auto-update`，受管安装最多每天检查一次 main。没有常驻服务，不在后台定时运行。只有客户端执行这条指令才会检查。设置环境变量 `REPORT_SKILL_NO_AUTO_UPDATE=1` 可关闭自动检查。手动更新在安装目录运行 `.\run.cmd manage.py update` 或 `sh run.sh manage.py update`。
 
-更新会执行来自本仓库的新版本自检。仅在信任此仓库时安装并启用自动更新。ZIP 更新会核对本地文件并保留上版备份，Git 更新仅支持快进。如本地有改动，先自行核对。更新不需要上传你的项目资料。
+发现新版后才运行更新自检，版本未变时跳过构建。仅在信任此仓库时安装并启用自动更新。ZIP 更新会核对本地文件并保留上版备份，Git 更新仅支持快进。如本地有改动，先自行核对。更新不需要上传你的项目资料。
 
 ## 导出可编辑文字 PDF
 

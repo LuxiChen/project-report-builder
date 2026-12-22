@@ -7,6 +7,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -22,6 +23,14 @@ def parse_args() -> argparse.Namespace:
     prepare.add_argument("--outline", required=True)
     prepare.add_argument("--workspace", required=True)
     prepare.add_argument("--content-hash", action="store_true")
+
+    resolve = sub.add_parser("resolve", help="Apply decisions and verified tables to one new plan")
+    resolve.add_argument("--plan", type=Path, required=True)
+    resolve.add_argument("--output", type=Path, required=True)
+    resolve.add_argument("--patch", type=Path, help="Optional bounded decision patch")
+    resolve.add_argument("--table", nargs=3, action="append", default=[],
+                         metavar=("PAGE_ID", "FILE", "INDEX_OR_ALL"),
+                         help="Repeat for different pages. Select a zero-based table or all sections.")
 
     build = sub.add_parser("build", help="Build and validate a report from an approved plan")
     build.add_argument("--plan", required=True)
@@ -61,6 +70,37 @@ def prepare(outline: Path, workspace: Path, content_hash: bool) -> tuple[int, Pa
     return (EXIT_NEEDS_JUDGMENT if exceptions.get("count") else 0), plan, needs_ai
 
 
+def resolve_plan(plan: Path, output: Path, patch: Path | None, tables: list) -> int:
+    """Chain the existing validators. Only expose a complete new plan."""
+    scripts = Path(__file__).resolve().parent
+    steps = []
+    if patch:
+        steps.append(("apply_plan_patch.py", str(patch)))
+    seen = set()
+    for page, source, which in tables:
+        if page in seen:
+            print(f"Duplicate table target {page}. Combine sections and use all.", file=sys.stderr)
+            return EXIT_INVALID_INPUT
+        seen.add(page)
+        selector = ("--all",) if which == "all" else ("--table-index", which)
+        steps.append(("attach_table.py", source, "--page-id", page, *selector))
+    if not steps or output.exists() or output.suffix.lower() != ".json":
+        print("Provide a patch or table and a fresh .json output path.", file=sys.stderr)
+        return EXIT_INVALID_INPUT
+    output.parent.mkdir(parents=True, exist_ok=True)
+    current = plan.resolve()
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        for i, (script, *args) in enumerate(steps):
+            candidate = Path(tmp) / f"{i}.json"
+            if run(scripts / script, str(current), *args, "--output", str(candidate)):
+                return EXIT_INVALID_INPUT
+            current = candidate
+        with output.open("xb") as dest:
+            dest.write(current.read_bytes())
+    print(output)
+    return 0
+
+
 def build(plan: Path, output: Path, update: bool, skip_node: bool) -> int:
     scripts = Path(__file__).resolve().parent
     build_args = [str(plan), "--output", str(output)]
@@ -76,6 +116,8 @@ def build(plan: Path, output: Path, update: bool, skip_node: bool) -> int:
 
 def main() -> int:
     args = parse_args()
+    if args.command == "resolve":
+        return resolve_plan(args.plan, args.output, args.patch, args.table)
     if args.command == "prepare":
         code, plan, needs_ai = prepare(Path(args.outline).resolve(), Path(args.workspace).resolve(), args.content_hash)
         print(json.dumps({"plan": str(plan), "needsAi": str(needs_ai), "exitCode": code}, ensure_ascii=False))
@@ -92,4 +134,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

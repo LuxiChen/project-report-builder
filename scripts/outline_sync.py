@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import html
 import json
+import os
+import tempfile
 import re
 import sys
 from pathlib import Path
@@ -30,6 +32,49 @@ def file_hash(path):
         for chunk in iter(lambda: f.read(1048576), b''):
             h.update(chunk)
     return h.hexdigest()
+
+class MediaCache:
+    """Optional acceleration for previews. Never used to sign off a revision."""
+    def __init__(self, directory, site):
+        directory = directory.resolve()
+        if directory.is_relative_to(site.resolve()):
+            raise ValueError('Keep the preview cache outside the report directory.')
+        directory.mkdir(parents=True, exist_ok=True)
+        self.path = directory / ('outline-media-' + digest(str(site.resolve()))[:20] + '.json')
+        self.previous = {}
+        self.current = {}
+        if self.path.exists():
+            data = json.loads(read(self.path))
+            if not isinstance(data, dict) or data.get('format') != 'report-preview-1' or not isinstance(data.get('files'), dict):
+                raise ValueError('Invalid preview cache. Omit --cache-dir for a complete rescan.')
+            self.previous = data['files']
+
+    @staticmethod
+    def stamp(path):
+        st = path.stat()
+        return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+    def __call__(self, path):
+        key = digest(str(path.resolve()))
+        stamp = self.stamp(path)
+        entry = self.current.get(key, self.previous.get(key))
+        if not (isinstance(entry, list) and len(entry) == 2 and entry[0] == stamp
+                and isinstance(entry[1], str) and re.fullmatch('[a-f0-9]{64}', entry[1])):
+            entry = [stamp, file_hash(path)]
+            if self.stamp(path) != stamp:
+                raise ValueError('Source changed during preview. Retry the inspection.')
+        self.current[key] = entry
+        return entry[1]
+
+    def save(self):
+        if self.previous == self.current:
+            return
+        data = json.dumps({'format': 'report-preview-1', 'files': self.current})
+        with tempfile.TemporaryDirectory(dir=self.path.parent) as tmp:
+            part = Path(tmp) / 'preview.json'
+            part.write_text(data, encoding='utf8')
+            os.replace(part, self.path)
+
 
 class Pages(HTMLParser):
     """Only index live sections, excluding the layout library and runtime."""
@@ -77,7 +122,7 @@ class Pages(HTMLParser):
             if not self.section:
                 self.current = None
 
-def inventory(site, source=None):
+def inventory(site, source=None, *, hash_media=file_hash):
     text = read(site/'index.html') if source is None else source
     parser = Pages()
     parser.feed(text)
@@ -90,7 +135,7 @@ def inventory(site, source=None):
         for ref in p['assets']:
             if ref not in hashes and not urlsplit(ref).scheme and not ref.startswith('//'):
                 f = (site/unquote(urlsplit(ref).path)).resolve()
-                hashes[ref] = file_hash(f) if f.is_relative_to(site.resolve()) and f.is_file() else None
+                hashes[ref] = hash_media(f) if f.is_relative_to(site.resolve()) and f.is_file() else None
         fields = {k:saved[k] for k in p['edits'] if k in saved}
         p['hash'] = digest(json.dumps([p['tags'],p['text'],fields,[hashes.get(r) for r in p['assets']]],sort_keys=True))[:20]
         p['visible'] = ' '.join(' '.join(p['text']).split())
@@ -145,8 +190,10 @@ def refs(text):
                     results.append((m.start(g),m.end(g),int(num),kind,visible.count('\n',0,m.start(g))+1))
     return sorted(results)
 
-def audit(site, outline, raw, mode, asset=None):
-    pages, clips, saved, hashes = inventory(site)
+def audit(site, outline, raw, mode, asset=None, *, full=True, cache_dir=None):
+    preview = mode in ('inspect', 'propose') and cache_dir is not None
+    hash_media = MediaCache(cache_dir, site) if preview else file_hash
+    pages, clips, saved, hashes = inventory(site, hash_media=hash_media)
     ids = [p['id'] for p in pages]
     positions = {k:i for i,k in enumerate(ids,1)}
     if '' in ids or len(set(ids))!=len(ids):
@@ -156,6 +203,7 @@ def audit(site, outline, raw, mode, asset=None):
         raise ValueError('Invalid report-sync-v1 marker')
     old = json.loads(matches[0]) if matches else {}
     body = MARK.sub('',raw).rstrip()+'\n'
+    body_hash = digest(body)
     then = old.get('pages',[])
     prior = {row[0]:row for row in then}
     new = [[p['id'],p['title'],p['hash']] for p in pages]
@@ -168,7 +216,7 @@ def audit(site, outline, raw, mode, asset=None):
                          [x[0] for i,x in enumerate(then,1) if x[0] in positions and positions[x[0]]!=i],
                    modified=[r[0] for r in new if r[0] in prior and prior[r[0]]!=r],
                    references=changes)
-    if old and mode=='inspect' and old.get('body')!=digest(body):
+    if old and mode=='inspect' and old.get('body')!=body_hash:
         alerts.append('Working outline edited since last review. Compare drafts before merging.')
     if not old and mode!='record':
         issues.append('No baseline. Review page inventory and references before record.')
@@ -178,11 +226,11 @@ def audit(site, outline, raw, mode, asset=None):
         for key,ref in clips:
             if not ref or (not urlsplit(ref).scheme and not (site/unquote(urlsplit(ref).path)).is_file()):
                 issues.append('Missing linked media: '+key)
-    if mode=='check' and old and (then!=new or old.get('body')!=digest(body) or old.get('media')!=clips):
+    if mode=='check' and old and (then!=new or old.get('body')!=body_hash or old.get('media')!=clips):
         issues.append('Deck, media or outline changed since review. Review differences before recording again.')
-    if mode=='propose' and old and old.get('body') != digest(body):
+    if mode=='propose' and old and old.get('body') != body_hash:
         issues.append('Use the previously reviewed outline for automatic reference migration. Merge subsequent edits separately.')
-    if mode=='inspect':
+    if mode=='inspect' and full:
         results['inventory']=[dict(number=i,id=p['id'],title=p['title'],assets=p['assets']) for i,p in enumerate(pages,1)]
     if asset:
         results['uses']=[i for i,p in enumerate(pages,1) if any(asset in r for r in p['assets'])]
@@ -194,7 +242,7 @@ def audit(site, outline, raw, mode, asset=None):
         if not (outline.parent/source).is_file():
             issues.append('Missing dependency: '+source)
         else:
-            sources[source]=file_hash(outline.parent/source)
+            sources[source]=hash_media(outline.parent/source)
         if asset and asset in source:
             results['uses']=sorted(set(results['uses'])|{positions[k] for k in targets if k in positions})
         for key in targets:
@@ -227,7 +275,7 @@ def audit(site, outline, raw, mode, asset=None):
     for start,end,num,kind,line in tokens:
         if kind=='total':
             goal=len(ids)
-        elif mode in ('inspect','propose') and old and old.get('body')==digest(body):
+        elif mode in ('inspect','propose') and old and old.get('body')==body_hash:
             if not 1<=num<=len(then) or then[num-1][0] not in positions:
                 issues.append(f'Line {line}: page {num} deleted or unknown. Resolve reference manually.')
                 continue
@@ -256,15 +304,18 @@ def audit(site, outline, raw, mode, asset=None):
             body=body[:a]+repl+body[b:]
         if matches:
             body+='\n<!-- report-sync-v1\n'+matches[0]+'\n-->\n'
-    if mode=='record' and old and old.get('body')==digest(body) and list(prior)!=ids and tokens:
+    if mode=='record' and old and old.get('body')==body_hash and list(prior)!=ids and tokens:
         probe,_=audit(site,outline,raw,'propose')
         if probe['errors'] or probe['references']:
             issues.append('Unchanged outline still contains old references. Resolve proposal before recording.')
     if mode=='record':
         # Add a compact non-rendered index. No absolute paths or saved text are copied.
-        baseline=dict(body=digest(body),pages=new,media=clips,sources=sources)
+        baseline=dict(body=body_hash,pages=new,media=clips,sources=sources)
         data=json.dumps(baseline,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c').replace('>',r'\u003e')
         body+='\n<!-- report-sync-v1\n'+data+'\n-->\n'
+    if preview:
+        hash_media.save()
+        results['previewCache'] = True
     return results,body
 
 def main():
@@ -274,6 +325,8 @@ def main():
     ap.add_argument('--outline',type=Path,required=True,help='Canonical path used for asset resolution')
     ap.add_argument('--draft',type=Path,help='Read an isolated candidate instead of the canonical file')
     ap.add_argument('--out',type=Path,help='New, non-existing Markdown file outside the site')
+    ap.add_argument('--full',action='store_true',help='Include the complete inspect inventory')
+    ap.add_argument('--cache-dir',type=Path,help='Reuse media hashes for inspect/propose only')
     ap.add_argument('--asset',help='Find direct and declared derived uses by path or filename')
     ap.add_argument('--reviewed',action='store_true',help='Confirmed titles, assets, numbers and text against live report')
     args=ap.parse_args()
@@ -284,7 +337,8 @@ def main():
     if args.mode in ('propose','record'):
         if not args.out or args.out.resolve().is_relative_to(site) or args.out.resolve()==outline or args.out.suffix.lower()!='.md':
             ap.error('Use --out with a fresh .md path outside the site and different from the canonical outline')
-    results,body=audit(site,outline,read(args.draft or outline),args.mode,args.asset)
+    results,body=audit(site,outline,read(args.draft or outline),args.mode,args.asset,
+                       full=args.full,cache_dir=args.cache_dir)
     if args.mode in ('propose','record') and not results['errors']:
         with args.out.open('x',encoding='utf-8',newline='\n') as stream:
             stream.write(body)
@@ -293,4 +347,3 @@ def main():
 
 if __name__=='__main__':
     sys.exit(main())
-
