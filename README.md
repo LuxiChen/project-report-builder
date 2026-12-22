@@ -29,6 +29,10 @@ WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder、Co
 
 更新会执行来自本仓库的新版本自检。仅在信任此仓库时安装并启用自动更新。ZIP 更新会核对本地文件并保留上版备份，Git 更新仅支持快进。如本地有改动，先自行核对。更新不需要上传你的项目资料。
 
+## 导出可编辑文字 PDF
+
+可以直接告诉 Agent “把已保存的汇报网页导出为 16:9 满版 PDF，保留可编辑文字。” 支持整册、选页和在旧版副本中只替换改动页。网页文字可选择、搜索、复制，使用 PDF 编辑器改字可能需要安装原字体。图片内文字和已转曲图注保留原样。详见[使用示例](references/editable-pdf.md)。
+
 ## 使用与维护
 
 - [安装目录与排错](INSTALL.md) · [空白大纲](assets/汇报大纲-template.md) · [示例大纲](assets/汇报大纲-example.md) · [图件示意](assets/reference-site/images/walk.svg)

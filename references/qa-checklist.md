@@ -85,7 +85,7 @@ At each size confirm slide navigation, contents links, overlay viewer, full-scre
 - Verify edit mode only appears in an authorized `?mode=edit` session and presentation preview can return to the editing workbench.
 - Confirm missing/invalid map credentials retain the static map and do not break slide navigation.
 - If requested, rebuild the standalone HTML and open it directly.
-- If requested, export A3 landscape PDF and inspect representative cover, rendering, masterplan, analysis, and closing pages.
+- For [PDF export](editable-pdf.md), use 16:9 full bleed by default and A3 landscape only on request. Verify page count, dimensions and selectable Chinese text. Render and inspect representative cover, masterplan, analysis, table, rendering and closing pages. Check expanded traffic lines and final layers. For partial updates compare untouched pages with the previous PDF.
 
 ## Skill hygiene
 

@@ -26,7 +26,7 @@ if os.environ.get('REPORT_SKILL_VALIDATION_HOME'):
 VENV_PY = ENV/('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
 os.environ.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
 IMPORTS = '''from PIL import Image
-import pymupdf, openpyxl, pdfplumber, sys, re
+import pymupdf, openpyxl, pdfplumber, playwright.sync_api, sys, re
 from importlib.metadata import version
 if sys.version_info < (3,11): raise SystemExit(1)
 for spec in sys.argv[1:]:

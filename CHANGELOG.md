@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- 增加 16:9 满版文字 PDF 导出，支持选页、局部替换、编辑器文案和 A3 横版，自动核对页数、尺寸与文字。
+
 - 增加 Windows、macOS 和 Linux 启动入口，按需安装便携 Python、Node.js 和独立依赖环境。
 
 - 增加 WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder 的用户目录规则。

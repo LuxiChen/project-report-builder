@@ -1,6 +1,6 @@
 ---
 name: project-report-builder
-description: Build, revise or synchronize an architectural report website and its outline from one 汇报大纲.md and referenced assets, using a deterministic Python pipeline plus the bundled Swiss International Style deck. Use for dynamic architectural report chapters, native tables, editable/presentation modes, responsive viewing, compressed standalone export, lean handoff ZIPs, or PDF delivery. Do not use for unrelated websites or to invent design facts.
+description: Build, revise or synchronize an architectural report website and its outline from one 汇报大纲.md and referenced assets, using a deterministic Python pipeline plus the bundled Swiss International Style deck. Use for dynamic architectural report chapters, native tables, editable/presentation modes, responsive viewing, compressed standalone export, lean handoff ZIPs, or editable text PDF export (可编辑文字 PDF、矢量文字、PDF 局部换页). Do not use for unrelated websites or to invent design facts.
 ---
 
 # Project Report Builder
@@ -29,6 +29,10 @@ Require one UTF-8 `汇报大纲.md`. Resolve every relative image and logo path 
 - Existing report or outline-only synchronization → start in [Update Mode](#update-mode). Existing custom pages require a preflight even if report-plan.json exists.
 - First build from a supplied outline → follow the build workflow. For a review index before the contents, aligned drawing comparisons, analysis layers or subdivision plans, read [outline-schema.md](references/outline-schema.md#architectural-analysis).
 - For export alone, use the saved editable site directly. Check outline consistency before editable handoff. Do not rebuild to export.
+
+## 可编辑文字 PDF
+
+导出 PDF 时直接读取已保存的汇报网页，无需大纲或重新构建。按 [导出与验收说明](references/editable-pdf.md) 运行 `scripts/export_editable_pdf.py`。默认 16:9 满版，保留原图清晰度和可选择、搜索、复制的网页文字，交通流线展开，分析图显示定稿。仅在明确要求时导出 A3。禁止整页截图代替文字版。只换改动页时先核对页序，再用 `--base-pdf` 和 `--pages` 生成新副本。验收文字提取和实际画面后交付。
 
 ## 分析图动效
 
