@@ -5,9 +5,14 @@ import os
 import sys
 from pathlib import Path
 
+if __package__:
+    from . import doubao_install
+else:
+    import doubao_install
+
 NAME = 'project-report-builder'
-AGENTS = ('codex', 'claude-code', 'cursor', 'gemini-cli', 'openclaw', 'trae-cn', 'qwen-code', 'kimi-code', 'codebuddy', 'qoder', 'workbuddy')
-ALIASES = {'claude':'claude-code', 'gemini':'gemini-cli','qwen':'qwen-code',
+AGENTS = ('codex', 'claude-code', 'cursor', 'gemini-cli', 'openclaw', 'trae-cn', 'qwen-code', 'kimi-code', 'codebuddy', 'qoder', 'workbuddy', 'doubao')
+ALIASES = {'豆包':'doubao', '豆包工作':'doubao', 'claude':'claude-code', 'gemini':'gemini-cli','qwen':'qwen-code',
            'kimi':'kimi-code','trae':'trae-cn','codebuddy-code':'codebuddy'}
 FLAGS = {
     'trae-cn': ('TRAE_CN_AGENT',),
@@ -69,9 +74,18 @@ def choose(candidates, interactive):
     raise ValueError('无法唯一识别 Agent，未写入文件。请使用 --agent 指定 '+', '.join(AGENTS))
 
 
-def resolve(request='auto', *, root=None, home=None, env=None, interactive=False):
+def resolve(request='auto', *, root=None, home=None, env=None, interactive=False, doubao_dir=None):
     home=Path.home() if home is None else Path(home)
     env=os.environ if env is None else env
+    if doubao_dir is not None:
+        if request != 'auto' and canonical(request) != 'doubao':
+            raise ValueError('--doubao-dir 仅适用于豆包。')
+        request='doubao'
+    if (request=='auto' and root is not None and root.name==NAME
+            and (root.parent.name=='.user_skills' or root.parent==home/'Doubao'/'skills')):
+        # Never redirect an installed profile's self-update to a different profile.
+        current,_=doubao_install.locate(home,env,NAME,directory=root.parent)
+        return 'doubao',current,'installation'
     dirs=roots(home,env)
     direct={agent:folder/'skills'/NAME for agent,folder in dirs.items()}
     shared=home/'.agents'/'skills'/NAME
@@ -87,6 +101,8 @@ def resolve(request='auto', *, root=None, home=None, env=None, interactive=False
                 if any(env.get(k,'').lower() not in ('','false','0','no') for k in keys)]
         configured=[a for a,key in CONFIG.items() if env.get(key)]
         present=[a for a,p in dirs.items() if p.is_dir()]
+        if not (installed or active or configured) and doubao_install.discover(home,env):
+            present.append('doubao')
         for options,reason in ((installed,'installation'),(active,'session'),
                                (configured,'configuration'),(present,'directory')):
             if options:
@@ -95,6 +111,9 @@ def resolve(request='auto', *, root=None, home=None, env=None, interactive=False
         else:
             agent,reason=choose([],interactive),'selection'
 
+    if agent=='doubao':
+        target,reason=doubao_install.locate(home,env,NAME,root,doubao_dir,interactive)
+        return agent,target,reason
     target=direct[agent]
     if not target.is_absolute():
         raise ValueError('请将技能配置目录设置为绝对路径。')
@@ -112,7 +131,6 @@ def resolve(request='auto', *, root=None, home=None, env=None, interactive=False
     return agent,target,reason
 
 
-def select(request,root,allow_prompt=True):
+def select(request,root,allow_prompt=True,doubao_dir=None):
     prompt=(allow_prompt and sys.stdin.isatty() and not os.environ.get('SKILL_NONINTERACTIVE'))
-    return resolve(request,root=root,interactive=prompt)
-
+    return resolve(request,root=root,interactive=prompt,doubao_dir=doubao_dir)

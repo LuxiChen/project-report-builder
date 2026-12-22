@@ -98,7 +98,11 @@ def read_state(target):
 def replace_files(target,stage,old,new):
     # Individual file replacement also works when a Windows terminal is inside target.
     changed=[p for p in sorted(old.keys()|new.keys()) if old.get(p)!=new.get(p)]
-    backup=target.parent.parent/'skill-backups'/NAME
+    if __package__:
+        from .doubao_install import support_home
+    else:
+        from doubao_install import support_home
+    backup=support_home(target)/'skill-backups'/NAME
     backup.mkdir(parents=True,exist_ok=True)
     saved=Path(tempfile.mkdtemp(prefix='before-update-',dir=backup))
     shutil.copytree(target,saved,dirs_exist_ok=True,symlinks=True)

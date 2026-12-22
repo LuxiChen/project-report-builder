@@ -14,13 +14,14 @@ import venv
 from runtime import ensure_node
 import zipfile
 from scripts.zip_install import automatic, install_zip, MARK
+from scripts.doubao_install import support_home
 from scripts.agent_install import NAME, AGENTS, ALIASES, select
 
 ROOT = Path(__file__).resolve().parent
 REPO = 'LuxiChen/' + NAME
 URL = 'https://github.com/' + REPO + '.git'
 # Keep optional Python dependencies next to the agent's skills folder.
-ENV = (ROOT.parent.parent if ROOT.parent.name=='skills' else Path.home()/'.agents')/'skill-envs'/NAME
+ENV = (support_home(ROOT) if ROOT.parent.name in ('skills','.user_skills') else Path.home()/'.agents')/'skill-envs'/NAME
 if os.environ.get('REPORT_SKILL_VALIDATION_HOME'):
     ENV=Path(os.environ['REPORT_SKILL_VALIDATION_HOME'])/'skill-envs'/NAME
 VENV_PY = ENV/('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
@@ -106,7 +107,7 @@ def clean_checkout(path):
 
 def validate_copy(path, target):
     # Use the final environment for the preflight, never a venv inside the repo.
-    env={**os.environ, 'REPORT_SKILL_VALIDATION_HOME':str(target.parent.parent)}
+    env={**os.environ, 'REPORT_SKILL_VALIDATION_HOME':str(support_home(target))}
     sp.run([sys.executable,'-B',str(path/'manage.py'),'setup'],cwd=path,env=env,check=True)
 
 
@@ -235,13 +236,16 @@ def main():
     p.add_argument('--method',choices=['auto','git','zip'],default='auto')
     p.add_argument('action',choices=['auto-update','install','update','detect','setup','check','audit','sync'])
     p.add_argument('--agent', choices=('auto',*AGENTS,*ALIASES), default='auto')
+    p.add_argument('--doubao-dir',type=Path,help='Confirmed existing user skills folder for one Doubao profile')
     p.add_argument('--dry-run',action='store_true',help='Resolve only, without writes or network access')
     p.add_argument('-m',default='更新建筑汇报 Skill')
     a=p.parse_args()
+    if a.doubao_dir is not None and a.action not in ('detect','install','update'):
+        p.error('--doubao-dir is only for detect, install or update')
     if a.archive and (a.action!='install' or a.method!='zip'):
         p.error('--archive requires install --method zip')
     if a.action in ('detect','install','update','auto-update'):
-        agent,target,reason=select(a.agent,ROOT,a.action not in ('detect','auto-update') and not a.dry_run)
+        agent,target,reason=select(a.agent,ROOT,a.action not in ('detect','auto-update') and not a.dry_run,a.doubao_dir)
         print(json.dumps(dict(agent=agent,target=str(target),detectedBy=reason,installed=(target/'SKILL.md').is_file()),ensure_ascii=False),flush=True)
         if a.action=='detect' or a.dry_run:
             return

@@ -8,7 +8,9 @@
 
 > 请按 https://github.com/LuxiChen/project-report-builder 的 INSTALL.md，使用系统启动器为当前客户端安装这个 Skill，自动准备运行环境并完成自检。
 
-WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder、Codex、Claude Code、Cursor、Gemini CLI、OpenClaw 都有对应目录规则。当前客户端不提供本地命令执行、技能加载或持久目录时，请改在支持这些能力的电脑端安装。
+豆包电脑版工作任务、独立豆包工作、WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder、Codex、Claude Code、Cursor、Gemini CLI、OpenClaw 都有对应目录规则。当前客户端不提供本地命令执行、技能加载或持久目录时，请改在支持这些能力的电脑端安装。
+
+**豆包用户**请先在电脑端开始「本地电脑」工作任务，再发送上面的安装请求。安装参数为 `--agent doubao`。多个账号只选当前任务的目录，安装后新建工作任务核对技能加载。详见[豆包安装说明](INSTALL.md#豆包电脑版和独立豆包工作)。
 
 ## 不用 Git 怎么装
 
