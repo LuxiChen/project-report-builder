@@ -152,11 +152,30 @@ def verify_public():
             raise ValueError('公开仓库身份不符。')
 
 
+def use_system_network():
+    # Git for Windows does not automatically inherit the OS HTTPS proxy.
+    # Respect Git and shell overrides. Never print or save proxy settings.
+    if os.name!='nt' or not shutil.which('git') or any(os.environ.get(k) for k in ('HTTPS_PROXY','ALL_PROXY')):
+        return
+    if sp.run(['git','config','--get-urlmatch','http.proxy',URL],cwd=ROOT,
+              stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0:
+        return
+    proxy=urllib.request.getproxies().get('https')
+    if proxy and not urllib.request.proxy_bypass('github.com'):
+        os.environ['HTTPS_PROXY']=proxy
+
+
 def deploy(target,method,only):
     if os.path.lexists(target) and (target/MARK).exists():
         if method=='git':
             raise ValueError('现有安装使用 ZIP，请沿用 ZIP 更新。')
         method='zip'
+    if method=='auto' and not os.path.lexists(target) and shutil.which('git'):
+        try:
+            run('git','ls-remote','--exit-code',URL,'refs/heads/main',capture=True)
+        except (OSError,sp.CalledProcessError):
+            print('Git 连接失败，改用公开 ZIP。')
+            method='zip'
     if method=='auto':
         method='git' if shutil.which('git') else 'zip'
     if method=='zip':
@@ -222,6 +241,8 @@ def main():
         raise ValueError('请先安装 Python 3.11 或以上和 Node.js。')
     if int(run('node','-p','process.versions.node.split(".")[0]',capture=True))<20:
         raise ValueError('请先安装 Node.js 20 或更高版本。')
+    if a.action=='sync' or (a.action in ('install','update','auto-update') and a.method!='zip' and not (target/MARK).exists()):
+        use_system_network()
     if a.action=='auto-update':automatic(target,lambda:deploy(target,a.method,True))
     elif a.action in ('install','update'):deploy(target,a.method,a.action=='update')
     elif a.action=='sync':sync(a.m)

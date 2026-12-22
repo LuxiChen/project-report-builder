@@ -59,6 +59,11 @@ class Installation(unittest.TestCase):
             manage.deploy(self.dst,'auto',False)
             do.assert_called_once_with(self.dst,manage.validate_copy,False)
 
+    def test_git_unreachable(self):
+        with patch.object(manage.shutil,'which',return_value='git'),patch.object(manage,'run',side_effect=OSError),patch.object(manage,'install_zip') as do:
+            manage.deploy(self.dst,'auto',False)
+            do.assert_called_once_with(self.dst,manage.validate_copy,False)
+
     def test_preserve_zip_after_git_installed(self):
         self.install()
         with patch.object(manage.shutil,'which',return_value='git'),patch.object(manage,'install_zip') as do:
