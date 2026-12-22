@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- 增加 Windows、macOS 和 Linux 启动入口，按需安装便携 Python、Node.js 和独立依赖环境。
+
 - 增加 WorkBuddy、TRAE 国内版、Qwen Code、Kimi Code、CodeBuddy Code、Qoder 的用户目录规则。
 - 支持免 Git 的公开 ZIP 安装、使用时更新、修改保护与备份。
 - 清理模板注释中的地名。旧私有仓库克隆请保留备份后重新安装。

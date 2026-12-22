@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
-exec python3 -B manage.py install "$@"
+case "$0" in */*) here=${0%/*} ;; *) here=. ;; esac
+exec sh "$here/run.sh" manage.py install "$@"

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import urllib.request
 import venv
+from runtime import ensure_node
 import zipfile
 from scripts.zip_install import automatic, install_zip, MARK
 from scripts.agent_install import NAME, AGENTS, ALIASES, select
@@ -187,7 +188,7 @@ def deploy(target,method,only):
 
 
 def audit():
-    allowed = re.compile(r'(?:SKILL\.md|README\.md|LICENSE|INSTALL\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
+    allowed = re.compile(r'(?:SKILL\.md|README\.md|LICENSE|INSTALL\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|runtime\.py|runtimes\.lock|run\.cmd|run\.sh|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
     unsafe = re.compile(r'(?i)(?:[a-z]:[\\/](?:users|documents and settings)[\\/]|(?<![a-z0-9_.-])/(?:Users|home)/[\w .-]+/|github_pat_[\w]{20,}|gh[pousr]_[\w]{20,}|-----BEGIN [\w ]*PRIVATE KEY|(?:amap_key|securityJsCode|api[_-]?key|access[_-]?token)\s*[:=]\s*["\x27][a-z0-9_-]{12,}|data:image/[\w+.-]+;base64,[\w+/=]{256,})')
     files=git('ls-files','-co','--exclude-standard','-z').split('\0')
     for path in filter(None,files):
@@ -237,10 +238,10 @@ def main():
         p.error('--agent 和 --dry-run 仅用于 detect、install 或 update')
     if a.action in ('sync','audit') and not shutil.which('git'):
         raise ValueError('维护仓库需要 Git。')
-    if sys.version_info<(3,11) or not shutil.which('node'):
-        raise ValueError('请先安装 Python 3.11 或以上和 Node.js。')
-    if int(run('node','-p','process.versions.node.split(".")[0]',capture=True))<20:
-        raise ValueError('请先安装 Node.js 20 或更高版本。')
+    if sys.version_info<(3,11):
+        raise ValueError('请通过 install.cmd 或 sh install.sh 安装便携 Python。')
+    if a.action not in ('audit','auto-update'):
+        print('Node.js',ensure_node(),flush=True)
     if a.action=='sync' or (a.action in ('install','update','auto-update') and a.method!='zip' and not (target/MARK).exists()):
         use_system_network()
     if a.action=='auto-update':automatic(target,lambda:deploy(target,a.method,True))

@@ -4,7 +4,7 @@
 
 ## 1. 确认客户端
 
-已知自己是什么客户端时，直接传入下表参数。**WorkBuddy 用 workbuddy，CodeBuddy Code 用 codebuddy**。不确定时先运行 `python -B manage.py detect`，按当前安装位置、会话标记和配置目录判断。多个候选时请用户选定。并非每款客户端都会提供会话标记。
+已知自己是什么客户端时，直接传入下表参数。**WorkBuddy 用 workbuddy，CodeBuddy Code 用 codebuddy**。不确定时先取得下面的启动器，再运行 `run.cmd manage.py detect` 或 `sh run.sh manage.py detect`，按当前安装位置、会话标记和配置目录判断。多个候选时请用户选定。并非每款客户端都会提供会话标记。
 
 | 客户端 | --agent 参数 | 用户目录 |
 | --- | --- | --- |
@@ -22,28 +22,53 @@
 
 安装的子目录名为 project-report-builder。部分客户端能共享 ~/.agents/skills 下的同名安装。已有共享版本时先核对 detect 输出，避免重复。配置目录必须为绝对路径。表中路径在 Windows 的 ~ 表示当前用户主目录。
 
-## 2. 取得最新安装器
+## 2. 下载并安装
 
-在运行技能的机器上检查 Python 3.11+、Node.js 20+。缺少基础工具时通过当前系统允许的方式安装。安装器自动处理 Python 依赖，不会安装系统软件。下文的 python 在 macOS/Linux 可换成 python3，在 Windows 可换成 py -3。
+**不要求用户提前安装 Python、Node.js、Git 或登录 GitHub。** 不要用尚未安装的 Python 下载本仓库。请在客户端能持久使用的本地机器执行。需要联网、用户目录写权限、执行本地命令和下载程序的权限。遵守系统策略，遇到拦截时说明哪一步需要放行，不修改系统安全策略。
 
-已有最新副本时进入副本。首次安装时在独立临时目录中任选一种方式，不要把下载文件解压进用户项目或最终技能目录。
+优先用系统自带的下载和解压能力，将 [main.zip](https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main) 解压到新的临时目录，进入 project-report-builder-main。如果已有最新仓库副本，直接使用。下面命令中的 AGENT 必须替换为表格中的客户端参数。无需把脚本内容复制到聊天中，也无需下载项目资料。
 
-- 无 Git 或 Git 网络不可用时，下载 [main.zip](https://github.com/LuxiChen/project-report-builder/archive/refs/heads/main.zip) 并用系统解压工具展开，进入 project-report-builder-main。也可以直接下载 https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main 。
-- 有 Git 时可运行 `git clone --branch main --single-branch https://github.com/LuxiChen/project-report-builder.git source`，进入 source。
+### Windows 10/11（PowerShell）
 
-## 3. 执行并核对
-
-将 AGENT 换成实际客户端参数。在最新副本中执行下列命令。
-
-~~~sh
-python -B manage.py detect --agent AGENT
-python -B manage.py install --agent AGENT
+~~~powershell
+$folder = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $folder | Out-Null
+$zip = Join-Path $folder 'skill.zip'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main' -OutFile $zip
+Expand-Archive -LiteralPath $zip -DestinationPath $folder
+Set-Location -LiteralPath (Join-Path $folder 'project-report-builder-main')
+.\install.cmd --agent AGENT --method zip
 ~~~
 
-- 自动选择 Git 或 ZIP，若 Git 不可用或访问失败，可显式加 `--method zip`。现有 Git 安装不会被 ZIP 覆盖。ZIP 安装始终沿用 ZIP 更新。首次安装和变更版本都会下载代码并在临时目录运行测试以及五页示例构建。请仅从可信仓库安装。
-- 仅更新时使用 `python -B manage.py update --agent AGENT`。旧安装器没有该命令时请从最新版临时副本执行。更新失败时保留用户的原始资料，不强制重置或删除旧目录。早期私有仓库用户若提示分叉，请保留原克隆备份后重新安装。
-- ZIP 更新不能覆盖本地修改。上版备份位于 skills 的同级 skill-backups/project-report-builder 目录。不要编辑标记文件 .report-install.json。受管安装在 Agent 执行 `python -B manage.py auto-update` 时最多每 24 小时检查一次，环境变量 REPORT_SKILL_NO_AUTO_UPDATE=1 可禁用。网络不可用时继续使用已验证的版本。无常驻进程。
-- 解释器优先使用输出的 Python 路径，独立环境在 skills 同级的 skill-envs/project-report-builder 下。Windows 用 Scripts/python.exe，macOS/Linux 用 bin/python。
-- 核对实际安装路径、SKILL.md 和自检结果。需要重新验证时在安装目录运行 `python -B manage.py check`。客户端能列出技能时核对加载状态，否则提示用户重开会话。目录测试通过不等于在所有客户端均实机验证。不得声称无法核对的客户端已加载。
+### macOS / Linux（终端）
 
-**English** — Select your client in the table. Extract the public ZIP in a temporary folder and run `python -B manage.py install --agent AGENT --method zip` from its root. Replace AGENT with the actual client. Use `update` to refresh an existing installation. Check the resolved location and restart the client. No Git or account is required for ZIP installs.
+~~~sh
+folder=$(mktemp -d) || exit 1
+cd "$folder" || exit 1
+curl -fsSL --proto '=https' --proto-redir '=https' https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main -o skill.zip &&
+unzip -q skill.zip &&
+cd project-report-builder-main &&
+sh install.sh --agent AGENT --method zip
+~~~
+
+已有受管 Git 安装时省略 `--method zip`，让程序按原安装方式更新。没有 Git 时自动选 ZIP。仅更新已有安装，请用下方 update 命令。使用不同客户端时明确传入对应参数。
+
+## 3. 后续使用
+
+从技能安装目录运行。下文以 WorkBuddy 举例。启动器负责为当前进程找到 Python、Node.js、依赖包，不能假设系统 PATH 已改变。
+
+| 任务 | Windows PowerShell | macOS / Linux |
+| --- | --- | --- |
+| 自检 | `.\run.cmd manage.py check` | `sh run.sh manage.py check` |
+| 更新 | `.\run.cmd manage.py update --agent workbuddy` | `sh run.sh manage.py update --agent workbuddy` |
+| 当天首次使用前 | `.\run.cmd manage.py auto-update` | `sh run.sh manage.py auto-update` |
+| 执行技能脚本 | `.\run.cmd scripts/report_pipeline.py --help` | `sh run.sh scripts/report_pipeline.py --help` |
+
+每次安装或更新后核对实际位置、SKILL.md 和示例结果。新版会先在临时目录测试。遇到非受管目录、修改过的文件或分叉的 Git 仓库时保留原文件并说明原因。首次启用需重开会话的客户端请提示用户。能列出可用技能时再核对加载结果，不要把文件安装等同于客户端已加载。
+
+## 4. 运行环境与排错
+
+- 支持现代 Windows、macOS 和 glibc Linux 的 x64 / ARM64 目录和下载规则。依赖系统自带的 PowerShell 和 tar，或 POSIX shell、tar、curl 或 wget、sha256sum 或 shasum。精简镜像、企业策略和不支持本地脚本的云端客户端可能无法使用。部分平台可能没有可用的 Python 依赖包。
+- 检测本机 Python 3.11–3.14（含 venv 和 ensurepip）和 Node.js 20+。缺少时按 runtimes.lock 中的 SHA-256 校验 [Astral 便携 Python](https://docs.astral.sh/python-build-standalone/) 和 [官方 Node.js](https://nodejs.org/dist/) 后装到用户目录 `~/.project-report-builder/runtime`。Node 仅包含运行所需的可执行文件和许可。Python 依赖按需通过 pip 安装到目标 skills 同级的 skill-envs/project-report-builder。不会写系统 PATH 或请求管理员权限。
+- 需要能访问 GitHub、GitHub Releases、nodejs.org 和 Python 包索引。网络或校验失败时请报告下载来源和错误，不要跳过校验。ZIP 更新备份位于 skills 同级 skill-backups/project-report-builder。使用时最多每 24 小时检查一次，环境变量 REPORT_SKILL_NO_AUTO_UPDATE=1 可禁用。无后台服务。
+- English: Use the native launcher for your platform. Substitute your client identifier for AGENT. No preinstalled Python, Node.js, Git or GitHub account is needed on supported systems. Verify the test output and reopen the client.
