@@ -1,49 +1,49 @@
-# 给本地 Agent 的安装与更新指引
+# 安装与更新 · Agent instructions
 
-适用于用户要求安装或更新 **LuxiChen/project-report-builder** 时。用户级安装，一次只处理当前 Agent。仓库提供生成汇报的 Python 程序和 SKILL.md，不需要额外的 AI 服务密钥。
+用户要求安装或更新 LuxiChen/project-report-builder 时，按下列步骤执行。无需登录 GitHub 或索取令牌。只处理当前用户选定的客户端，不修改其他客户端，不推送。
 
-## 1. 确认运行位置
+## 1. 确认客户端
 
-在实际执行技能的机器上操作。需要文件写入、命令执行权限和私有仓库读取权限。仅支持对本机技能目录持久化的客户端。仅能读网页的聊天助手无法完成本机安装。
+已知自己是什么客户端时，直接传入下表参数。**WorkBuddy 用 workbuddy，CodeBuddy Code 用 codebuddy**。不确定时先运行 `python -B manage.py detect`，按当前安装位置、会话标记和配置目录判断。多个候选时请用户选定。并非每款客户端都会提供会话标记。
 
-| 当前客户端 | `--agent` | 默认用户目录 |
+| 客户端 | --agent 参数 | 用户目录 |
 | --- | --- | --- |
-| Codex | `codex` | 新装用 `~/.agents/skills`，已有 `~/.codex/skills/project-report-builder` 或设置 CODEX_HOME 时沿用 Codex 目录 |
-| Claude Code | `claude-code` | `~/.claude/skills`，支持 CLAUDE_CONFIG_DIR |
-| Cursor | `cursor` | `~/.cursor/skills` |
-| Gemini CLI | `gemini-cli` | `~/.gemini/skills` |
-| OpenClaw | `openclaw` | `~/.openclaw/skills`，支持 OPENCLAW_STATE_DIR |
+| [WorkBuddy](https://wb.tencentbuddy.com/docs/workbuddy/From-Beginner-to-Expert-Guide/FAQ) | workbuddy | ~/.workbuddy/skills |
+| [TRAE 国内版](https://docs.trae.cn/work_skills) | trae-cn | ~/.trae-cn/skills |
+| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/) | qwen-code | ~/.qwen/skills |
+| [Kimi Code CLI](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills) | kimi-code | ~/.kimi-code/skills，可设 KIMI_CODE_HOME |
+| [CodeBuddy Code](https://www.codebuddy.ai/docs/cli/skills) | codebuddy | ~/.codebuddy/skills |
+| [Qoder](https://docs.qoder.com/qoder/skills) | qoder | ~/.qoder/skills |
+| Codex | codex | ~/.agents/skills，已有 ~/.codex/skills 下的同名安装或设置 CODEX_HOME 时沿用原目录 |
+| Claude Code | claude-code | ~/.claude/skills，可设 CLAUDE_CONFIG_DIR |
+| Cursor | cursor | ~/.cursor/skills |
+| Gemini CLI | gemini-cli | ~/.gemini/skills |
+| OpenClaw | openclaw | ~/.openclaw/skills，可设 OPENCLAW_STATE_DIR |
 
-安装目录名均为 `project-report-builder`。对于能发现共享目录的 Cursor、Gemini CLI 和默认状态的 OpenClaw，已有同名共享安装时优先复用，避免重复注册。共享目录可能被本机其他 Agent 同时读取。自定义目录请用绝对路径。
+安装的子目录名为 project-report-builder。部分客户端能共享 ~/.agents/skills 下的同名安装。已有共享版本时先核对 detect 输出，避免重复。配置目录必须为绝对路径。表中路径在 Windows 的 ~ 表示当前用户主目录。
 
-## 2. 获取代码
+## 2. 取得最新安装器
 
-- 检查本机 Git、Python 3.11+ 和 Node.js 20+。缺少基础工具时先通过当前系统允许的软件包管理方式补齐。安装器只自动补齐 Python 包。Windows 可选 `python` 或 `py -3`，macOS/Linux 通常为 `python3`。下文用 `python` 代表已确认版本的解释器。
-- 用户需先接受 GitHub 私有仓库邀请，在执行环境中登录能读取该仓库的 Git 账号。仓库连接器和本机 Git 可能使用不同的账号。权限失败时提示用户完成 Git 登录或接受邀请，不索要令牌，不把令牌写入 URL。
-- 首次安装请在新建的临时目录内执行以下命令。使用普通 HTTPS Git，不把项目目录或下载目录当作最终安装位置。若已取得最新仓库副本，可直接进入副本目录。
+在运行技能的机器上检查 Python 3.11+、Node.js 20+。缺少基础工具时通过当前系统允许的方式安装。安装器自动处理 Python 依赖，不会安装系统软件。下文的 python 在 macOS/Linux 可换成 python3，在 Windows 可换成 py -3。
 
-~~~sh
-git clone --branch main --single-branch https://github.com/LuxiChen/project-report-builder.git source
-cd source
-~~~
+已有最新副本时进入副本。首次安装时在独立临时目录中任选一种方式，不要把下载文件解压进用户项目或最终技能目录。
 
-## 3. 运行
+- 无 Git 或 Git 网络不可用时，下载 [main.zip](https://github.com/LuxiChen/project-report-builder/archive/refs/heads/main.zip) 并用系统解压工具展开，进入 project-report-builder-main。也可以直接下载 https://codeload.github.com/LuxiChen/project-report-builder/zip/refs/heads/main 。
+- 有 Git 时可运行 `git clone --branch main --single-branch https://github.com/LuxiChen/project-report-builder.git source`，进入 source。
 
-若已知当前客户端，主动将下方 AGENT 换成表格中的实际值，无需再问用户。只有用户明确要求其他目标时才切换客户端。若无法获知，省略 `--agent AGENT` 尝试自动识别。无唯一结果时再让用户选择。
+## 3. 执行并核对
+
+将 AGENT 换成实际客户端参数。在最新副本中执行下列命令。
 
 ~~~sh
 python -B manage.py detect --agent AGENT
 python -B manage.py install --agent AGENT
 ~~~
 
-`detect` 只读输出 JSON。安装器打印版本、目标目录和解释器路径。安装入口可重复运行。请求仅更新时，在已安装目录或最新临时副本执行以下命令，未安装会停止。
+- 自动选择 Git 或 ZIP，若 Git 不可用或访问失败，可显式加 `--method zip`。现有 Git 安装不会被 ZIP 覆盖。ZIP 安装始终沿用 ZIP 更新。首次安装和变更版本都会下载代码并在临时目录运行测试以及五页示例构建。请仅从可信仓库安装。
+- 仅更新时使用 `python -B manage.py update --agent AGENT`。旧安装器没有该命令时请从最新版临时副本执行。更新失败时保留用户的原始资料，不强制重置或删除旧目录。早期私有仓库用户若提示分叉，请保留原克隆备份后重新安装。
+- ZIP 更新不能覆盖本地修改。上版备份位于 skills 的同级 skill-backups/project-report-builder 目录。不要编辑标记文件 .report-install.json。受管安装在 Agent 执行 `python -B manage.py auto-update` 时最多每 24 小时检查一次，环境变量 REPORT_SKILL_NO_AUTO_UPDATE=1 可禁用。网络不可用时继续使用已验证的版本。无常驻进程。
+- 解释器优先使用输出的 Python 路径，独立环境在 skills 同级的 skill-envs/project-report-builder 下。Windows 用 Scripts/python.exe，macOS/Linux 用 bin/python。
+- 核对实际安装路径、SKILL.md 和自检结果。需要重新验证时在安装目录运行 `python -B manage.py check`。客户端能列出技能时核对加载状态，否则提示用户重开会话。目录测试通过不等于在所有客户端均实机验证。不得声称无法核对的客户端已加载。
 
-~~~sh
-python -B manage.py update --agent AGENT
-~~~
-
-- 如果旧版还没有 update 命令，使用上面的最新临时副本执行。已安装目录只做安全快进。遇到未提交文件、来源不符、分支分叉、重复安装或测试失败时保留本地内容，报告具体原因。不要执行强制重置、自动暂存、删除原目录或推送。
-- 新安装和版本变更都会先在临时目录运行单元测试、五页示例构建和脚本校验。无需再开浏览器或创建用户项目。若要单独验证，可在已安装目录运行 `python -B manage.py check`。
-- 当前解释器满足要求时直接复用。否则在目标 skills 的同级目录 `skill-envs/project-report-builder` 建立独立 Python 环境。运行汇报脚本时使用安装器输出的解释器。
-- 安装结束后检查输出目录内的 SKILL.md 及 Git 提交号。若客户端能列出已加载技能，请核对名称。否则提示用户新开会话后试用。明确区分文件安装成功与客户端已加载。沙箱、远程执行环境或技能白名单可能需要额外配置。
-- 仅清理本次创建的临时副本。不要删除安装目标、用户材料或其他工作目录。
+**English** — Select your client in the table. Extract the public ZIP in a temporary folder and run `python -B manage.py install --agent AGENT --method zip` from its root. Replace AGENT with the actual client. Use `update` to refresh an existing installation. Check the resolved location and restart the client. No Git or account is required for ZIP installs.

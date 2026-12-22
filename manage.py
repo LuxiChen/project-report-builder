@@ -11,6 +11,8 @@ import sys
 import tempfile
 import urllib.request
 import venv
+import zipfile
+from scripts.zip_install import automatic, install_zip, MARK
 from scripts.agent_install import NAME, AGENTS, ALIASES, select
 
 ROOT = Path(__file__).resolve().parent
@@ -136,40 +138,45 @@ def install(target,update_only=False):
             validate_copy(candidate,target)
             if os.path.lexists(target):
                 raise ValueError('安装期间目标目录已出现。保留原文件。')
+            (candidate/'.git'/'report-managed').touch()
             candidate.rename(target)
         status='已安装'
     print(status,git('rev-parse','--short','HEAD',cwd=target),target)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self,*args,**kwargs):
-        return None
+def verify_public():
+    # Confirm public readability without requesting anyone's credentials.
+    url='https://raw.githubusercontent.com/'+REPO+'/main/SKILL.md'
+    with urllib.request.urlopen(url,timeout=15) as r:
+        if 'name: '+NAME not in r.read(512).decode('utf8','ignore').splitlines():
+            raise ValueError('公开仓库身份不符。')
 
 
-def verify_private():
-    # Use Git's own HTTPS helper only for the owner's GitHub session. No token on disk or command line.
-    request='protocol=https\nhost=github.com\nusername=LuxiChen\n\n'
-    result=sp.run(['git','credential','fill'],cwd=ROOT,input=request,text=True,capture_output=True,
-                  env={**os.environ,'GIT_TERMINAL_PROMPT':'0','GCM_INTERACTIVE':'never'})
-    password=dict(s.split('=',1) for s in result.stdout.splitlines() if '=' in s).get('password')
-    if result.returncode or not password:
-        raise ValueError('请先使用 Git 登录仓库所有者账号。')
-    req=urllib.request.Request('https://api.github.com/repos/'+REPO,
-            headers={'Authorization':'Bearer '+password,'User-Agent':NAME})
-    with urllib.request.build_opener(NoRedirect()).open(req,timeout=20) as response:
-        info=json.load(response)
-    if info.get('private') is not True or info.get('full_name')!=REPO:
-        raise ValueError('无法确认目标为预期的私有仓库，已停止推送。')
+def deploy(target,method,only):
+    if os.path.lexists(target) and (target/MARK).exists():
+        if method=='git':
+            raise ValueError('现有安装使用 ZIP，请沿用 ZIP 更新。')
+        method='zip'
+    if method=='auto':
+        method='git' if shutil.which('git') else 'zip'
+    if method=='zip':
+        install_zip(target,validate_copy,only)
+    elif not shutil.which('git'):
+        raise ValueError('请选择 ZIP 安装，或先安装 Git。')
+    else:
+        install(target,only)
 
 
 def audit():
-    allowed = re.compile(r'(?:SKILL\.md|README\.md|INSTALL\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
-    unsafe = re.compile(r'(?i)(?:[a-z]:[\\/](?:users|documents and settings)[\\/]|/(?:Users|home)/[\w .-]+/|github_pat_[\w]{20,}|gh[pousr]_[\w]{20,}|-----BEGIN [\w ]*PRIVATE KEY|(?:amap_key|securityJsCode|api[_-]?key|access[_-]?token)\s*[:=]\s*["\x27][a-z0-9_-]{12,}|data:image/[\w+.-]+;base64,[\w+/=]{256,})')
+    allowed = re.compile(r'(?:SKILL\.md|README\.md|LICENSE|INSTALL\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
+    unsafe = re.compile(r'(?i)(?:[a-z]:[\\/](?:users|documents and settings)[\\/]|(?<![a-z0-9_.-])/(?:Users|home)/[\w .-]+/|github_pat_[\w]{20,}|gh[pousr]_[\w]{20,}|-----BEGIN [\w ]*PRIVATE KEY|(?:amap_key|securityJsCode|api[_-]?key|access[_-]?token)\s*[:=]\s*["\x27][a-z0-9_-]{12,}|data:image/[\w+.-]+;base64,[\w+/=]{256,})')
     files=git('ls-files','-co','--exclude-standard','-z').split('\0')
     for path in filter(None,files):
         f=ROOT/path
         if not allowed.fullmatch(path) or f.is_symlink() or not f.resolve().is_relative_to(ROOT):
             raise ValueError('文件不在分享范围，请人工检查 '+path)
+        if f.is_file() and re.search(r'(?i)(?:\d{2,3}\.\d{4,}\s*,\s*\d{2}\.\d{4,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?<!\d)1[3456789]\d{9}(?!\d)|[\u4e00-\u9fff]{2,}(?:大道|有限公司|工程设计院))',f.read_text('utf-8-sig')):
+            raise ValueError('请检查地址、坐标、联系信息或机构名 '+path)
         if f.exists() and (f.stat().st_size>2_000_000 or unsafe.search(f.read_text('utf-8-sig'))):
             raise ValueError('请检查文件内容 '+path)
     print('分享范围检查通过。')
@@ -182,7 +189,7 @@ def sync(message):
         raise ValueError('已存在手工暂存内容，先完成该次提交。')
     audit()
     check()
-    verify_private()
+    verify_public()
     run('git','fetch','origin','main')
     run('git','merge-base','--is-ancestor','FETCH_HEAD','HEAD')
     if git('status','--porcelain'):
@@ -196,23 +203,27 @@ def sync(message):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['install','update','detect','setup','check','audit','sync'])
+    p.add_argument('--method',choices=['auto','git','zip'],default='auto')
+    p.add_argument('action',choices=['auto-update','install','update','detect','setup','check','audit','sync'])
     p.add_argument('--agent', choices=('auto',*AGENTS,*ALIASES), default='auto')
     p.add_argument('--dry-run',action='store_true',help='Resolve only, without writes or network access')
     p.add_argument('-m',default='更新建筑汇报 Skill')
     a=p.parse_args()
-    if a.action in ('detect','install','update'):
-        agent,target,reason=select(a.agent,ROOT,a.action!='detect' and not a.dry_run)
+    if a.action in ('detect','install','update','auto-update'):
+        agent,target,reason=select(a.agent,ROOT,a.action not in ('detect','auto-update') and not a.dry_run)
         print(json.dumps(dict(agent=agent,target=str(target),detectedBy=reason,installed=(target/'SKILL.md').is_file()),ensure_ascii=False),flush=True)
         if a.action=='detect' or a.dry_run:
             return
-    elif a.dry_run or a.agent!='auto':
+    elif a.dry_run or a.agent!='auto' or a.method!='auto':
         p.error('--agent 和 --dry-run 仅用于 detect、install 或 update')
-    if sys.version_info<(3,11) or not shutil.which('git') or not shutil.which('node'):
-        raise ValueError('请先安装 Python 3.11 或以上、Git 和 Node.js。')
+    if a.action in ('sync','audit') and not shutil.which('git'):
+        raise ValueError('维护仓库需要 Git。')
+    if sys.version_info<(3,11) or not shutil.which('node'):
+        raise ValueError('请先安装 Python 3.11 或以上和 Node.js。')
     if int(run('node','-p','process.versions.node.split(".")[0]',capture=True))<20:
         raise ValueError('请先安装 Node.js 20 或更高版本。')
-    if a.action in ('install','update'):install(target,a.action=='update')
+    if a.action=='auto-update':automatic(target,lambda:deploy(target,a.method,True))
+    elif a.action in ('install','update'):deploy(target,a.method,a.action=='update')
     elif a.action=='sync':sync(a.m)
     elif a.action=='audit':audit()
     else:check(a.action=='setup')
@@ -221,6 +232,6 @@ def main():
 if __name__=='__main__':
     try:
         main()
-    except (ValueError,OSError,sp.CalledProcessError) as e:
+    except (ValueError,OSError,sp.CalledProcessError,zipfile.BadZipFile) as e:
         sys.exit('操作中止。'+str(e))
 

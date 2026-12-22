@@ -6,16 +6,23 @@ import sys
 from pathlib import Path
 
 NAME = 'project-report-builder'
-AGENTS = ('codex', 'claude-code', 'cursor', 'gemini-cli', 'openclaw')
-ALIASES = {'claude':'claude-code', 'gemini':'gemini-cli'}
+AGENTS = ('codex', 'claude-code', 'cursor', 'gemini-cli', 'openclaw', 'trae-cn', 'qwen-code', 'kimi-code', 'codebuddy', 'qoder', 'workbuddy')
+ALIASES = {'claude':'claude-code', 'gemini':'gemini-cli','qwen':'qwen-code',
+           'kimi':'kimi-code','trae':'trae-cn','codebuddy-code':'codebuddy'}
 FLAGS = {
+    'trae-cn': ('TRAE_CN_AGENT',),
+    'qwen-code': ('QWEN_CODE','QWEN_CODE_SESSION_ID'),
+    'kimi-code': ('KIMI_CODE_SESSION_ID',),
+    'codebuddy': ('CODEBUDDY_CODE','CODEBUDDY_SESSION_ID'),
+    'workbuddy': ('WORKBUDDY_SESSION_ID','WORKBUDDY_AGENT_ID'),
+    'qoder': ('QODER_AGENT','QODER_SESSION_ID'),
     'codex': ('CODEX_THREAD_ID','CODEX_SESSION_ID','CODEX_SHELL','CODEX_CI'),
     'claude-code': ('CLAUDECODE','CLAUDE_CODE_ENTRYPOINT','CLAUDE_CODE_SESSION_ID'),
     'cursor': ('CURSOR_AGENT','CURSOR_TRACE_ID','CURSOR_CLI','CURSOR_AGENT_ID'),
     'gemini-cli': ('GEMINI_CLI','GEMINI_CLI_SESSION_ID','GEMINI_CLI_IDE_SERVER_PORT'),
     'openclaw': ('OPENCLAW_SESSION_ID','OPENCLAW_AGENT_ID','OPENCLAW_GATEWAY_PORT'),
 }
-CONFIG = {'codex':'CODEX_HOME','claude-code':'CLAUDE_CONFIG_DIR','openclaw':'OPENCLAW_STATE_DIR'}
+CONFIG = {'kimi-code':'KIMI_CODE_HOME','codex':'CODEX_HOME','claude-code':'CLAUDE_CONFIG_DIR','openclaw':'OPENCLAW_STATE_DIR'}
 
 
 def roots(home, env):
@@ -29,6 +36,12 @@ def roots(home, env):
 
     return {'codex':config('codex','.codex'),
             'claude-code':config('claude-code','.claude'),
+            'trae-cn':home/'.trae-cn',
+            'qwen-code':home/'.qwen',
+            'kimi-code':config('kimi-code','.kimi-code'),
+            'codebuddy':home/'.codebuddy',
+            'workbuddy':home/'.workbuddy',
+            'qoder':home/'.qoder',
             'cursor':home/'.cursor',
             'gemini-cli':home/'.gemini',
             'openclaw':config('openclaw','.openclaw')}
@@ -89,7 +102,8 @@ def resolve(request='auto', *, root=None, home=None, env=None, interactive=False
     # discovers ~/.agents/skills. Avoid a second copy where other tools read it.
     if agent=='codex' and not env.get('CODEX_HOME') and not os.path.lexists(target):
         target=shared
-    elif (agent in ('cursor','gemini-cli') or
+    elif (agent in ('cursor','gemini-cli','qwen-code') or
+          (agent=='kimi-code' and not env.get('KIMI_CODE_HOME')) or
           (agent=='openclaw' and not env.get('OPENCLAW_STATE_DIR'))):
         if os.path.lexists(shared) and not os.path.lexists(target):
             target=shared

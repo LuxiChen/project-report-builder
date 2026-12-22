@@ -9,7 +9,7 @@ Create a project-specific report from the bundled visual system while letting th
 
 ## Local setup
 
-For installation and updates follow [INSTALL.md](INSTALL.md). Use the interpreter printed by the installer. If present, its dedicated environment is in `skill-envs/project-report-builder` beside the parent `skills` directory (Windows `Scripts/python.exe`, macOS/Linux `bin/python`). Otherwise use Python 3.11+ with requirements.txt installed. Keep project files and generated reports outside the skill repository. Only push when the owner requests it.
+For installation and updates follow [INSTALL.md](INSTALL.md). On first use in a session, from the installed skill directory run `python -B manage.py auto-update` before processing user materials, unless offline, network use is disallowed, or REPORT_SKILL_NO_AUTO_UPDATE=1. This checks managed consumer installations at most once per day. If it installs changes, reread SKILL.md. If unavailable, continue with the installed version. Never send the user's materials during an update. Use the interpreter printed by the installer. If present, its dedicated environment is in `skill-envs/project-report-builder` beside the parent `skills` directory (Windows `Scripts/python.exe`, macOS/Linux `bin/python`). Otherwise use Python 3.11+ with requirements.txt installed. Keep project files and generated reports outside the skill repository. Only push when the owner requests it.
 
 ## Inputs
 
