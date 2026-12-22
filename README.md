@@ -2,22 +2,37 @@
 
 从一份《汇报大纲.md》和项目素材生成可编辑的 HTML 汇报，支持图层动效、分户切换、原生表格、章节导航与改稿后大纲同步。仓库中的「庭院工坊」为虚构演示，图件与项目参数均不对应实际工程。
 
-## 首次安装和后续更新
+## 一句话安装
 
-需要 Git、Python 3.11 或更高版本、Node.js 20 或更高版本。先接受仓库访问邀请，并在本机 Git 中登录有读取权限的 GitHub 账号。Codex 中连接的账号与本机 Git 可以不同。
+**如果你是收到安装或更新请求的 Agent，请先阅读 [INSTALL.md](INSTALL.md)，在当前客户端的用户目录安装并验证。**
 
-1. 在 GitHub 仓库页面选择 **Code → Download ZIP** 并完整解压到下载目录。也可以在普通目录克隆仓库。
-2. Windows 双击 **install.cmd**。macOS 或 Linux 在解压目录中运行 `sh install.sh`。
-3. 程序从私有仓库拉取 main，检查依赖、执行测试并生成临时样例。完成后重新打开 Codex 会话。
-4. 后续再次运行相同入口即可更新。只执行快进更新，遇到本地改动、分叉或已有非 Git 目录会停止。
+将下面一句发给能在本地执行命令的 Agent。
 
-默认位置为 `~/.codex/skills/project-report-builder`。自定义 CODEX_HOME 时安装到该目录下的 skills。不要将 ZIP 直接解压在目标位置。Python 环境缺少依赖时，安装器会在 CODEX_HOME 下的 `skill-envs/project-report-builder` 建立独立环境。以安装器输出的 Python 路径为准。安装或更新需要联网，仓库权限由所有者单独授予。
+> 请按 https://github.com/LuxiChen/project-report-builder 的 INSTALL.md，把这个 Skill 安装或更新到你当前的客户端，运行示例自检，并告诉我如何使用。
+
+本仓库是私有的。请先接受邀请，确保执行安装的电脑已用有权限的账号登录 GitHub，且 Git 可以读取本仓库。需要 Git、Python 3.11+ 和 Node.js 20+。其他 Python 依赖按需自动安装到独立环境。
+
+支持 Codex、Claude Code、Cursor、Gemini CLI、OpenClaw 的本地技能目录。程序根据当前安装位置、会话标记和配置识别目标。无法唯一识别时可手动选择，或用 `--agent` 指定。安装后新开会话。云端服务和受限沙箱可能无法读取本机技能。
+
+## 手动安装或更新
+
+从 GitHub 下载 ZIP 并解压到普通目录，或克隆仓库。Windows 双击 **install.cmd**，macOS 和 Linux 在仓库目录运行 `sh install.sh`。再次执行会先检查并更新已有安装。命令行示例见下表。
+
+| 客户端 | 安装或更新 |
+| --- | --- |
+| Codex | `python -B manage.py install --agent codex` |
+| Claude Code | `python -B manage.py install --agent claude-code` |
+| Cursor | `python -B manage.py install --agent cursor` |
+| Gemini CLI | `python -B manage.py install --agent gemini-cli` |
+| OpenClaw | `python -B manage.py install --agent openclaw` |
+
+只检查位置用 `python -B manage.py detect`。仅更新已安装的版本用 `python -B manage.py update`。以上命令支持同样的 `--agent` 参数。已有未提交修改或本地分支偏离远端时会停止。仅拉取 main 的快进更新，切换前会先测试候选版本。共享目录与自定义路径详见 [安装指引](INSTALL.md)。
 
 ## 试用
 
-在 Codex 中输入
+向已安装技能的 Agent 发送
 
-> 用 $project-report-builder 根据自带的庭院工坊示例生成一份可打开的汇报，放到当前工作区的新目录中。
+> 用 project-report-builder 技能 根据自带的庭院工坊示例生成一份可打开的汇报，放到当前工作区的新目录中。
 
 也可以在安装目录运行以下命令。若使用独立环境，请把 python 换成安装器显示的解释器路径。请为每次试做选择新的输出目录。
 

@@ -11,17 +11,27 @@ import sys
 import tempfile
 import urllib.request
 import venv
+from scripts.agent_install import NAME, AGENTS, ALIASES, select
 
 ROOT = Path(__file__).resolve().parent
-NAME = 'project-report-builder'
 REPO = 'LuxiChen/' + NAME
 URL = 'https://github.com/' + REPO + '.git'
-HOME = Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
-TARGET = HOME/'skills'/NAME
-ENV = HOME/'skill-envs'/NAME
+# Keep optional Python dependencies next to the agent's skills folder.
+ENV = (ROOT.parent.parent if ROOT.parent.name=='skills' else Path.home()/'.agents')/'skill-envs'/NAME
+if os.environ.get('REPORT_SKILL_VALIDATION_HOME'):
+    ENV=Path(os.environ['REPORT_SKILL_VALIDATION_HOME'])/'skill-envs'/NAME
 VENV_PY = ENV/('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
 os.environ.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
-IMPORTS = 'from PIL import Image; import pymupdf, openpyxl, pdfplumber; assert hasattr(pymupdf, "open")'
+IMPORTS = '''from PIL import Image
+import pymupdf, openpyxl, pdfplumber, sys, re
+from importlib.metadata import version
+if sys.version_info < (3,11): raise SystemExit(1)
+for spec in sys.argv[1:]:
+    name, required=spec.split('>=')
+    minimum=tuple(map(int,required.split('.')))
+    current=tuple(map(int,re.match(r'[0-9.]+',version(name))[0].rstrip('.').split('.')))
+    if current < minimum: raise SystemExit(1)
+'''
 
 
 def run(*args, cwd=ROOT, capture=False):
@@ -46,7 +56,12 @@ def check_repo(path):
 
 
 def available(py):
-    return Path(py).is_file() and sp.run([str(py),'-c',IMPORTS],stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
+    specs=(ROOT/'requirements.txt').read_text('utf8').splitlines()
+    try:
+        return Path(py).is_file() and sp.run([str(py),'-c',IMPORTS,*specs],
+                stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
+    except OSError:
+        return False
 
 
 def interpreter(install=False):
@@ -73,19 +88,57 @@ def check(install=False):
     print('测试通过。')
 
 
-def install():
-    if TARGET.exists():
-        check_repo(TARGET)
-        if git('status','--porcelain',cwd=TARGET):
-            raise ValueError('本地有未提交修改，已停止更新。请先检查并同步或备份。')
-        run('git','fetch','origin','main',cwd=TARGET)
-        run('git','merge','--ff-only','FETCH_HEAD',cwd=TARGET)
+def clean_checkout(path):
+    check_repo(path)
+    if git('status','--porcelain','--untracked-files=all',cwd=path):
+        raise ValueError('本地有未提交修改，已停止更新。请先检查并同步或备份。')
+
+
+def validate_copy(path, target):
+    # Use the final environment for the preflight, never a venv inside the repo.
+    env={**os.environ, 'REPORT_SKILL_VALIDATION_HOME':str(target.parent.parent)}
+    sp.run([sys.executable,'-B',str(path/'manage.py'),'setup'],cwd=path,env=env,check=True)
+
+
+def install(target,update_only=False):
+    print('目标目录',target,flush=True)
+    if target.is_symlink() or (hasattr(target,'is_junction') and target.is_junction()):
+        raise ValueError('目标是链接。请更新源目录，未改动链接。')
+    if os.path.lexists(target):
+        clean_checkout(target)
+        run('git','fetch','origin','main',cwd=target)
+        before=git('rev-parse','HEAD',cwd=target)
+        revision=git('rev-parse','FETCH_HEAD',cwd=target)
+        if before!=revision:
+            if sp.run(['git','merge-base','--is-ancestor',before,revision],cwd=target).returncode:
+                raise ValueError('本地有尚未推送的提交或分支已分叉，停止更新。')
+            with tempfile.TemporaryDirectory(prefix='skill-test-') as d:
+                candidate=Path(d)/NAME
+                run('git','clone','--quiet','--no-checkout','--local','--no-hardlinks',target,candidate)
+                run('git','checkout','--quiet','--detach',revision,cwd=candidate)
+                validate_copy(candidate,target)
+            clean_checkout(target)
+            if git('rev-parse','HEAD',cwd=target)!=before:
+                raise ValueError('测试期间版本发生变化，请重新检查。')
+            run('git','merge','--no-overwrite-ignore','--ff-only',revision,cwd=target)
+            status='已更新'
+        else:
+            validate_copy(target,target)
+            status='已是最新版本'
     else:
-        TARGET.parent.mkdir(parents=True,exist_ok=True)
-        run('git','clone','--branch','main','--single-branch',URL,TARGET)
-    # Re-enter using the updated code and requirements, including on ZIP-based installs.
-    run(sys.executable,'-B',TARGET/'manage.py','setup',cwd=TARGET)
-    print('安装或更新完成',TARGET)
+        if update_only:
+            raise ValueError('未找到对应安装。请确认 Agent 或先执行 install。')
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.report-setup-',dir=target.parent) as d:
+            candidate=Path(d)/NAME
+            run('git','clone','--branch','main','--single-branch',URL,candidate)
+            check_repo(candidate)
+            validate_copy(candidate,target)
+            if os.path.lexists(target):
+                raise ValueError('安装期间目标目录已出现。保留原文件。')
+            candidate.rename(target)
+        status='已安装'
+    print(status,git('rev-parse','--short','HEAD',cwd=target),target)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -110,7 +163,7 @@ def verify_private():
 
 
 def audit():
-    allowed = re.compile(r'(?:SKILL\.md|README\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
+    allowed = re.compile(r'(?:SKILL\.md|README\.md|INSTALL\.md|CHANGELOG\.md|NOTICE\.md|requirements\.txt|manage\.py|install\.cmd|sync\.cmd|install\.sh|\.gitignore|\.gitattributes|agents/openai\.yaml|references/[^/]+\.md|scripts/[\w-]+\.py|assets/汇报大纲-(?:example|template)\.md|assets/diagram-motion\.(?:css|js)|assets/reference-site/(?:index\.html|images/(?:court|walk)\.svg|assets/(?:report-layouts\.css|motion\.min\.js)|tools/[\w-]+\.mjs))')
     unsafe = re.compile(r'(?i)(?:[a-z]:[\\/](?:users|documents and settings)[\\/]|/(?:Users|home)/[\w .-]+/|github_pat_[\w]{20,}|gh[pousr]_[\w]{20,}|-----BEGIN [\w ]*PRIVATE KEY|(?:amap_key|securityJsCode|api[_-]?key|access[_-]?token)\s*[:=]\s*["\x27][a-z0-9_-]{12,}|data:image/[\w+.-]+;base64,[\w+/=]{256,})')
     files=git('ls-files','-co','--exclude-standard','-z').split('\0')
     for path in filter(None,files):
@@ -143,12 +196,23 @@ def sync(message):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['install','setup','check','audit','sync'])
+    p.add_argument('action',choices=['install','update','detect','setup','check','audit','sync'])
+    p.add_argument('--agent', choices=('auto',*AGENTS,*ALIASES), default='auto')
+    p.add_argument('--dry-run',action='store_true',help='Resolve only, without writes or network access')
     p.add_argument('-m',default='更新建筑汇报 Skill')
     a=p.parse_args()
+    if a.action in ('detect','install','update'):
+        agent,target,reason=select(a.agent,ROOT,a.action!='detect' and not a.dry_run)
+        print(json.dumps(dict(agent=agent,target=str(target),detectedBy=reason,installed=(target/'SKILL.md').is_file()),ensure_ascii=False),flush=True)
+        if a.action=='detect' or a.dry_run:
+            return
+    elif a.dry_run or a.agent!='auto':
+        p.error('--agent 和 --dry-run 仅用于 detect、install 或 update')
     if sys.version_info<(3,11) or not shutil.which('git') or not shutil.which('node'):
         raise ValueError('请先安装 Python 3.11 或以上、Git 和 Node.js。')
-    if a.action=='install':install()
+    if int(run('node','-p','process.versions.node.split(".")[0]',capture=True))<20:
+        raise ValueError('请先安装 Node.js 20 或更高版本。')
+    if a.action in ('install','update'):install(target,a.action=='update')
     elif a.action=='sync':sync(a.m)
     elif a.action=='audit':audit()
     else:check(a.action=='setup')

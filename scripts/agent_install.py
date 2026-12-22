@@ -1,0 +1,104 @@
+"""Resolve one user-level skills directory without mutating the filesystem."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+NAME = 'project-report-builder'
+AGENTS = ('codex', 'claude-code', 'cursor', 'gemini-cli', 'openclaw')
+ALIASES = {'claude':'claude-code', 'gemini':'gemini-cli'}
+FLAGS = {
+    'codex': ('CODEX_THREAD_ID','CODEX_SESSION_ID','CODEX_SHELL','CODEX_CI'),
+    'claude-code': ('CLAUDECODE','CLAUDE_CODE_ENTRYPOINT','CLAUDE_CODE_SESSION_ID'),
+    'cursor': ('CURSOR_AGENT','CURSOR_TRACE_ID','CURSOR_CLI','CURSOR_AGENT_ID'),
+    'gemini-cli': ('GEMINI_CLI','GEMINI_CLI_SESSION_ID','GEMINI_CLI_IDE_SERVER_PORT'),
+    'openclaw': ('OPENCLAW_SESSION_ID','OPENCLAW_AGENT_ID','OPENCLAW_GATEWAY_PORT'),
+}
+CONFIG = {'codex':'CODEX_HOME','claude-code':'CLAUDE_CONFIG_DIR','openclaw':'OPENCLAW_STATE_DIR'}
+
+
+def roots(home, env):
+    def config(agent, default):
+        value = env.get(CONFIG[agent])
+        if not value:
+            return home/default
+        path = Path(value).expanduser()
+        # Do not interpret relative configuration as permission to write into a project.
+        return path
+
+    return {'codex':config('codex','.codex'),
+            'claude-code':config('claude-code','.claude'),
+            'cursor':home/'.cursor',
+            'gemini-cli':home/'.gemini',
+            'openclaw':config('openclaw','.openclaw')}
+
+
+def canonical(value):
+    key=value.strip().lower()
+    key=ALIASES.get(key,key)
+    if key not in AGENTS:
+        raise ValueError('未知 Agent。可选 '+', '.join(AGENTS))
+    return key
+
+
+def choose(candidates, interactive):
+    choices=list(candidates) or list(AGENTS)
+    if interactive:
+        for n,agent in enumerate(choices,1):
+            print(f'{n}. {agent}')
+        try:
+            answer=input('请选择目标 Agent 编号，回车取消：').strip()
+        except EOFError:
+            answer=''
+        if answer in [str(i) for i in range(1,len(choices)+1)]:
+            return choices[int(answer)-1]
+    raise ValueError('无法唯一识别 Agent，未写入文件。请使用 --agent 指定 '+', '.join(AGENTS))
+
+
+def resolve(request='auto', *, root=None, home=None, env=None, interactive=False):
+    home=Path.home() if home is None else Path(home)
+    env=os.environ if env is None else env
+    dirs=roots(home,env)
+    direct={agent:folder/'skills'/NAME for agent,folder in dirs.items()}
+    shared=home/'.agents'/'skills'/NAME
+    if request=='auto':
+        request=env.get('REPORT_SKILL_AGENT') or 'auto'
+    if request!='auto':
+        agent,reason=canonical(request),'explicit'
+    else:
+        if root==shared:
+            return 'shared',shared,'installation'
+        installed=[a for a,path in direct.items() if root==path]
+        active=[a for a,keys in FLAGS.items()
+                if any(env.get(k,'').lower() not in ('','false','0','no') for k in keys)]
+        configured=[a for a,key in CONFIG.items() if env.get(key)]
+        present=[a for a,p in dirs.items() if p.is_dir()]
+        for options,reason in ((installed,'installation'),(active,'session'),
+                               (configured,'configuration'),(present,'directory')):
+            if options:
+                agent=options[0] if len(options)==1 else choose(options,interactive)
+                break
+        else:
+            agent,reason=choose([],interactive),'selection'
+
+    target=direct[agent]
+    if not target.is_absolute():
+        raise ValueError('请将技能配置目录设置为绝对路径。')
+    # Preserve an existing Codex installation and custom CODEX_HOME. Modern Codex
+    # discovers ~/.agents/skills. Avoid a second copy where other tools read it.
+    if agent=='codex' and not env.get('CODEX_HOME') and not os.path.lexists(target):
+        target=shared
+    elif (agent in ('cursor','gemini-cli') or
+          (agent=='openclaw' and not env.get('OPENCLAW_STATE_DIR'))):
+        if os.path.lexists(shared) and not os.path.lexists(target):
+            target=shared
+        elif os.path.lexists(shared) and os.path.lexists(target) and root!=target:
+            raise ValueError('专用目录和共享目录中均有同名技能，请先核对重复安装。')
+    return agent,target,reason
+
+
+def select(request,root,allow_prompt=True):
+    prompt=(allow_prompt and sys.stdin.isatty() and not os.environ.get('SKILL_NONINTERACTIVE'))
+    return resolve(request,root=root,interactive=prompt)
+

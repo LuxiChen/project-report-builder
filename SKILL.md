@@ -9,7 +9,7 @@ Create a project-specific report from the bundled visual system while letting th
 
 ## Local setup
 
-Use the current Python 3.11+ interpreter if the dependencies are present. If installed by the helper, prefer the Python in `$CODEX_HOME/skill-envs/project-report-builder` (default home is `~/.codex`; use `Scripts/python.exe` on Windows and `bin/python` on macOS/Linux). Keep project files, generated reports and caches outside the skill repository. Installation and Git synchronization instructions are in [README.md](README.md). Only push when the owner requests it.
+For installation and updates follow [INSTALL.md](INSTALL.md). Use the interpreter printed by the installer. If present, its dedicated environment is in `skill-envs/project-report-builder` beside the parent `skills` directory (Windows `Scripts/python.exe`, macOS/Linux `bin/python`). Otherwise use Python 3.11+ with requirements.txt installed. Keep project files and generated reports outside the skill repository. Only push when the owner requests it.
 
 ## Inputs
 
