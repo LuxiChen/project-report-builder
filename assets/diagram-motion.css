@@ -1,0 +1,61 @@
+/* All geometry is defined in the source artboard. No page-number selectors. */
+.da-wide{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6em}
+.da-wide h3,.da-wide p{margin:0}
+.da-stage{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;height:100%;align-self:stretch;position:relative}
+.da-wide .da-stage{flex:1}
+.da-fit{display:grid;place-items:center;container-type:size;min-width:0;min-height:0}
+.da-frame{width:min(100cqw,calc(100cqh * var(--ratio)));aspect-ratio:var(--ratio);position:relative;isolation:isolate;overflow:hidden;container-type:inline-size}
+#deck .da-frame>img,#deck .da-vector{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;max-width:none}
+.da-frame .da-reference,.da-frame .da-vector,.da-frame .da-material{visibility:hidden}
+.da-stage:not(.da-ready):has(.da-reference) .da-reference{visibility:visible}
+.da-stage.da-ready .da-vector,.da-stage.da-ready .da-material{visibility:visible}
+.da-stage[data-layers=off] .da-frame>:not(.da-base){visibility:hidden!important}
+.da-stage[data-profile=plan]:not(.da-selected) .da-plate~.da-plate{visibility:hidden}
+.da-stage.da-selected .da-frame>img:not(.da-choice){visibility:hidden}
+.da-stage.da-selected .da-frame>img.da-choice{visibility:visible}
+.da-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:.46em;font-size:clamp(13px,1.05vw,22px);margin:.45em 0;touch-action:manipulation}
+.da-controls:empty{display:none}
+.da-controls button{border-radius:4px;border:1px solid #002fa7;background:white;color:#002fa7;font:inherit;padding:.36em .84em;cursor:pointer}
+.da-controls button[aria-pressed=true]{color:white;background:#002fa7}
+.da-controls button:focus-visible{outline:3px solid #eea830;outline-offset:2px}
+.da-caption{position:absolute;transform:translate(-50%,-50%);color:white;paint-order:stroke fill;-webkit-text-stroke:.16em var(--ink);font:700 2.56cqw/1.15 "Microsoft YaHei",sans-serif;white-space:nowrap;text-align:center}
+.da-vector .da-node{transform-box:fill-box;transform-origin:center}
+.da-vector .da-tracer{opacity:0;stroke:white;stroke-opacity:.42;fill:none;stroke-linecap:butt;stroke-linejoin:round;filter:drop-shadow(0 0 1.6px #ffffff80)}
+@keyframes da-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes da-phase{from{clip-path:inset(0 calc(100% - var(--left)) 0 var(--left))}99.9%{clip-path:inset(0 var(--right) 0 var(--left))}to{clip-path:none}}
+@keyframes da-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes da-fill{from{opacity:0;transform:scale(.972)}to{opacity:1;transform:none}}
+@keyframes da-fade{from{opacity:0}to{opacity:1}}
+@keyframes da-label{from{opacity:0;transform:translateY(6px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes da-pop{0%{opacity:0;transform:scale(.35)}62%{opacity:1;transform:scale(1.16)}100%{opacity:1;transform:none}}
+@keyframes da-legend{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@keyframes da-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes da-march{from{stroke-dashoffset:var(--start,0px)}to{stroke-dashoffset:calc(var(--start,0px) - var(--period))}}
+@keyframes da-breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16) drop-shadow(0 0 3.5px rgba(255,236,170,.95)) drop-shadow(0 0 11px rgba(255,202,50,.82))}}
+@media screen and (prefers-reduced-motion:no-preference){
+body:not(.authoring-mode,.low-power,.text-edit-mode,.mobile-image-viewer-open) .da-stage:not(.da-ready,.da-selected,.da-failed) .da-frame>:not(.da-base){visibility:hidden!important}
+body:not(.authoring-mode,.low-power,.text-edit-mode,.mobile-image-viewer-open) .slide.active .da-stage.da-ready:not(.da-selected)[data-layers=on]{
+ & .da-plate{animation:da-wipe 1.4s ease-in-out var(--delay) both}
+ & .da-phase{animation:da-phase 1.2s linear var(--delay) both}
+ & .da-caption{animation:da-fade .25s ease-out var(--delay) both}
+ & .da-material{animation:da-rise .46s ease-out var(--delay) both}
+ & .da-paint{animation:da-fill .8s cubic-bezier(.22,.8,.25,1) var(--delay) both}
+ & .da-border{animation:da-fade .62s ease var(--delay) both}
+ & .da-dash{animation:da-fade .55s ease var(--delay) both,da-march var(--cycle) linear var(--delay) infinite}
+ & .da-ball{animation:da-pop .55s cubic-bezier(.2,.85,.25,1) var(--delay) both}
+ & .da-road{stroke-dasharray:100;animation:da-draw var(--duration,1s) cubic-bezier(.35,.05,.25,1) var(--delay) both}
+ & .da-marker{animation:da-pop .62s cubic-bezier(.2,.85,.25,1) var(--delay) both}
+ & .da-axis{animation:da-pop .55s cubic-bezier(.2,.85,.25,1) var(--delay) both,da-breathe 2.6s ease-in-out 1.1s infinite}
+ & .da-text{animation:da-label .58s cubic-bezier(.2,.8,.2,1) var(--delay) both}
+ & .da-legend{animation:da-legend .5s ease var(--delay) both}
+ & .da-tracer{animation:da-march var(--cycle,.439s) linear infinite,da-fade .45s ease var(--delay) both}
+}}
+@media screen and (max-height:540px) and (orientation:landscape){.da-stage:has(button){height:calc(100% - 48px);align-self:start}.da-controls{margin:.25em 0}}
+body:is(.authoring-mode,.low-power,.text-edit-mode,.mobile-image-viewer-open) .da-stage[data-layers=on] :is(.da-material,.da-vector){visibility:hidden}
+body:is(.authoring-mode,.low-power,.text-edit-mode,.mobile-image-viewer-open) .da-stage[data-layers=on] .da-reference{visibility:visible}
+@media(prefers-reduced-motion:reduce){.da-stage[data-layers=on] :is(.da-vector,.da-material){visibility:hidden}.da-stage[data-layers=on] .da-reference{visibility:visible}}
+@media print{.da-controls{display:none!important}.da-stage .da-frame>*{animation:none!important;clip-path:none!important}
+.da-stage .da-frame>:is(.da-vector,.da-material){display:none!important}
+.da-stage .da-frame>.da-reference,.da-stage[data-layers=off] .da-frame>.da-reference,
+.da-stage[data-profile=wipe] .da-frame>img.da-plate:last-child,.da-stage[data-profile=phase] .da-frame>:is(.da-phase,.da-caption){visibility:visible!important}}
+

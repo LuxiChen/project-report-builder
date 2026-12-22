@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+<title>虚构工坊布局示意</title>
+<defs>
+ <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" stroke="#d9e0e5" fill="none"/></pattern>
+ <g id="unit"><rect x="0" y="0" width="212" height="148" fill="#fff" stroke="#002fa7" stroke-width="4"/><path d="M0 74H212M56 0V148" fill="none" stroke="#92a4cc" stroke-width="2"/></g>
+</defs>
+<rect width="960" height="640" fill="#f6f6f2"/><rect width="960" height="640" fill="url(#grid)"/>
+<rect x="90" y="70" width="780" height="500" fill="none" stroke="#506076" stroke-width="2" stroke-dasharray="12 8"/>
+<rect x="390" y="132" width="180" height="376" fill="#c5dfbb"/>
+<use href="#unit" x="138" y="132"/><use href="#unit" x="138" y="360"/><use href="#unit" x="610" y="132"/><use href="#unit" x="610" y="360"/>
+<g font-family="Arial,sans-serif" font-size="20" fill="#002fa7"><text x="90" y="48">COURTYARD WORKSHOP  /  PLAN</text><text x="842" y="48">N ↑</text><text x="460" y="280">庭院</text></g>
+
+</svg>
